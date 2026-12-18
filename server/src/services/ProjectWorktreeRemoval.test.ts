@@ -68,7 +68,7 @@ describe('ProjectWorktreeRemoval', () => {
   async function worktree(key: string, opts: { commit?: boolean; mergeIntoBase?: boolean } = {}) {
     const wt = await manager.create(key, repo, 'master');
     if (opts.commit) await commit(wt.worktreePath, `work on ${key}`, `${key}.txt`);
-    if (opts.mergeIntoBase) await runGit(repo, ['merge', '-q', '--no-ff', '-m', `merge ${key}`, wt.branch]);
+    if (opts.mergeIntoBase) await runGit(repo, ['-c', 'user.email=t@example.com', '-c', 'user.name=T', 'merge', '-q', '--no-ff', '-m', `merge ${key}`, wt.branch]);
     return wt;
   }
 

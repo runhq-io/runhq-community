@@ -123,7 +123,7 @@ describe('TerminalSessionManager sandbox integration', () => {
     const tm = new TerminalSessionManager({
       dataDir: '/tmp/test',
       ptySpawn: spawn,
-      sandboxSpawnService: new SandboxSpawnService(),
+      sandboxSpawnService: new SandboxSpawnService(() => 'userns'), // a host bubblewrap confines on, whatever the test machine is
       getSandboxParams: () => ({ state }),
     });
     tm.createSession('agent-1', { shell: '/bin/bash', projectId: 'p1' });
@@ -172,7 +172,7 @@ describe('TerminalSessionManager sandbox integration', () => {
     const tm = new TerminalSessionManager({
       dataDir: '/tmp/test',
       ptySpawn: spawn,
-      sandboxSpawnService: new SandboxSpawnService(),
+      sandboxSpawnService: new SandboxSpawnService(() => 'userns'),
       getSandboxParams: () => ({ state, worktreePath: '/tmp/wt' }),
     });
     tm.createSession('agent-1', { shell: '/bin/bash', projectId: 'p1', jobId: 'j1' });

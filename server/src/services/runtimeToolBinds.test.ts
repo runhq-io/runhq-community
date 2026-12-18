@@ -62,9 +62,10 @@ describe('resolveRuntimeToolBinds', () => {
     const dirsAtRoot = resolveRuntimeToolBinds(['bashrc'], { resolver: resolveAtRoot });
     expect(dirsAtRoot).not.toContain('/root');
 
-    const resolveBelow: ToolResolver = (tool) => (tool === 'foo' ? '/root/.local/bin/foo' : null);
+    // A subdirectory of a root that exists on every host (collected dirs must exist on disk).
+    const resolveBelow: ToolResolver = (tool) => (tool === 'foo' ? '/usr/bin/foo' : null);
     const dirsBelow = resolveRuntimeToolBinds(['foo'], { resolver: resolveBelow });
-    expect(dirsBelow).toContain('/root/.local/bin');
+    expect(dirsBelow).toContain('/usr/bin');
   });
 
   it('with the default project base dir, refuses /app/data/home and /app/data, but allows a subdir below the base', () => {
@@ -74,10 +75,9 @@ describe('resolveRuntimeToolBinds', () => {
     expect(dirsAtRoot).not.toContain('/app/data/home');
     expect(dirsAtRoot).not.toContain('/app/data');
 
-    const resolveBelow: ToolResolver = (tool) =>
-      (tool === 'npmglobal' ? '/app/data/home/.npm-global/bin/npmglobal' : null);
-    const dirsBelow = resolveRuntimeToolBinds(['npmglobal'], { resolver: resolveBelow });
-    expect(dirsBelow).toContain('/app/data/home/.npm-global/bin');
+    // No host has to have /app/data: an extra dir skips the existence check but not the refusal rule.
+    const dirsBelow = resolveRuntimeToolBinds([], { extraDirs: ['/app/data/home/.npm-global/bin', '/app/data/home', '/app/data'] });
+    expect(dirsBelow).toEqual(['/app/data/home/.npm-global/bin']);
   });
 
   it('with an overridden projectBaseDir, refuses the base dir and its ancestors, but allows a subdir below the base', () => {

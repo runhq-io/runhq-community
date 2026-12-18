@@ -7,6 +7,9 @@
  * no-longer-startable job back to the controller's fail-loud path.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { makeKickoffResumer, resumeKickoffStart, type KickoffStartPayload, type ResumeKickoffDeps } from './resumeKickoffStart.js';
 
 vi.mock('../workflow/jobKickoff.js', () => ({ routeJobKickoff: vi.fn() }));
@@ -14,6 +17,9 @@ vi.mock('../workflow/modifyWorkflow.js', () => ({ shouldWorkflowTakeOver: vi.fn(
 
 import { routeJobKickoff } from '../workflow/jobKickoff.js';
 import { shouldWorkflowTakeOver } from '../workflow/modifyWorkflow.js';
+
+/** The chat terminal's folder: resume creates a missing one, so it must be somewhere this test may write. */
+const CWD = path.join(mkdtempSync(path.join(tmpdir(), 'runhq-resume-kickoff-')), 'w');
 
 const JOB = 'job-1';
 const CHAN = 'chan-1';
@@ -246,17 +252,17 @@ describe('resumeKickoffStart', () => {
       // Nothing from the previous process survives, so the lookup misses.
       getSessionByLabel: vi.fn(() => undefined),
       createSession: vi.fn(() => 'sess-new'),
-      getSession: vi.fn(() => ({ label: 'terminal_chat', cwd: '/w' })),
+      getSession: vi.fn(() => ({ label: 'terminal_chat', cwd: CWD })),
       write: vi.fn(),
     };
     const h = makeDeps({ terminalManager: terminalManager as any });
 
     await resumeKickoffStart(h.deps, JOB, payload({
       autoStart: false,
-      terminal: { cwd: '/w', command: 'claude --resume', delayMs: 500 },
+      terminal: { cwd: CWD, command: 'claude --resume', delayMs: 500 },
     }));
 
-    expect(terminalManager.createSession).toHaveBeenCalledWith(CHAN, expect.objectContaining({ cwd: '/w', jobId: JOB }));
+    expect(terminalManager.createSession).toHaveBeenCalledWith(CHAN, expect.objectContaining({ cwd: CWD, jobId: JOB }));
     expect(terminalManager.write).not.toHaveBeenCalled(); // still inside the stagger delay
     vi.advanceTimersByTime(500);
     expect(terminalManager.write).toHaveBeenCalledWith('sess-new', 'claude --resume\r');
@@ -270,7 +276,7 @@ describe('resumeKickoffStart', () => {
     const h = makeDeps({ terminalManager: terminalManager as any });
 
     await resumeKickoffStart(h.deps, JOB, payload({
-      terminal: { cwd: '/w', command: 'claude', delayMs: 0 },
+      terminal: { cwd: CWD, command: 'claude', delayMs: 0 },
     }));
 
     expect(h.agentRunner.run).toHaveBeenCalled();
