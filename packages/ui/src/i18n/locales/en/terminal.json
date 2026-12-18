@@ -1,0 +1,17 @@
+{
+  "rerunStartup": "Re-run startup command",
+  "findInTerminal": "Find in terminal",
+  "clearTerminal": "Clear terminal",
+  "find": "Find",
+  "matchCase": "Match case",
+  "matchCaseForced": "Match case — always on for regular expressions",
+  "matchWholeWord": "Match whole word",
+  "useRegex": "Use regular expression",
+  "invalidRegex": "Invalid regex",
+  "noResults": "No results",
+  "resultCount": "{{total}} results",
+  "resultPosition": "{{index}} of {{total}}",
+  "previousMatch": "Previous match",
+  "nextMatch": "Next match",
+  "closeFind": "Close find"
+}

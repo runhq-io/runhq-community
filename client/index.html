@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en" class="theme-dark">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- The saved theme, before the first paint (src/lib/theme.ts owns it;
+         the key and ids must match it and @runhq/ui/tokens → themes). -->
+    <script>
+      (function () {
+        var theme;
+        try { theme = localStorage.getItem('runhq.theme'); } catch (e) {}
+        if (theme === 'daylight' || theme === 'sand') {
+          document.documentElement.classList.replace('theme-dark', 'theme-' + theme);
+        }
+      })();
+    </script>
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <!-- interactive-widget=resizes-content: the on-screen keyboard shrinks the
+         layout viewport (Chrome 108+ on Android defaults to resizing only the
+         visual viewport, then pans it to the focused field; the app had
+         already shrunk to the visual height, so the composer was drawn at the
+         top of the panned view with the page background under it). -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>RunHQ</title>
+    <style>
+      .boot-loading { height: 100%; display: flex; align-items: center; justify-content: center; color: rgb(var(--slate-400, 148 163 184)); }
+      .boot-loading svg { animation: boot-spin 1s linear infinite; }
+      @keyframes boot-spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { .boot-loading svg { animation-duration: 3s; } }
+    </style>
+  </head>
+  <body class="bg-slate-900">
+    <!-- Shown until React renders over it (createRoot replaces #root's
+         content): the scripts can take a while on a slow connection, and an
+         empty page reads as broken. Same spinner, size and colour as the
+         app's own route loading (pages/lazyPages PageLoading), so the hand-off
+         is seamless. -->
+    <div id="root"><div class="boot-loading" role="status" aria-label="Loading RunHQ"><svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg></div></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

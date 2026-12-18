@@ -1,0 +1,41 @@
+{
+  "name": "@runhq/server-runtime",
+  "version": "0.1.0",
+  "description": "Agent tool-loop runtime for the RunHQ open-source edition",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist/**",
+    "README.md",
+    "LICENSE"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/runhq-io/runhq.git",
+    "directory": "packages/runtime"
+  },
+  "scripts": {
+    "build": "npx tsc && npm run copy-prompts",
+    "copy-prompts": "node -e \"require('fs').cpSync('prompts', 'dist/prompts', {recursive: true})\"",
+    "clean": "npx rimraf dist",
+    "dev": "npx tsc --watch",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@runhq/server-protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.7",
+    "typescript": "^5.7.3",
+    "vitest": "^2.1.8"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "title": "프로세스 관리자",
+  "processCount": "개 프로세스",
+  "shown": " (표시됨)",
+  "searchPlaceholder": "이름, 명령어, 사용자 또는 PID로 검색...",
+  "headerPid": "PID",
+  "headerName": "이름",
+  "headerCpu": "CPU%",
+  "headerMemory": "메모리%",
+  "headerRam": "RAM",
+  "headerUser": "사용자",
+  "headerStatus": "상태",
+  "noMatches": "검색에 일치하는 프로세스가 없습니다",
+  "noProcesses": "프로세스를 찾을 수 없습니다",
+  "terminateProcess": "프로세스 종료",
+  "confirmTerminate": "이 프로세스를 종료하시겠습니까?",
+  "labelPid": "PID:",
+  "labelName": "이름:",
+  "sigterm": "SIGTERM",
+  "sigkill": "SIGKILL",
+  "killProcess": "프로세스 종료",
+  "cancel": "취소"
+}

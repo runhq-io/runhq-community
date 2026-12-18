@@ -1,0 +1,20 @@
+{
+  "title": "Computers",
+  "onComputer": "On {{name}}",
+  "runsOnLabel": "Runs on",
+  "cloud": "RunHQ cloud",
+  "online": "Online",
+  "offline": "Offline",
+  "waiting": "Waiting for the computer…",
+  "connected": "{{name}} is connected.",
+  "tryAgain": "Try again",
+  "choosePlan": "Choose a plan",
+  "none": "No computers yet.",
+  "rename": "Rename",
+  "save": "Save",
+  "cancel": "Cancel",
+  "connect": "Connect",
+  "reconnect": "Reconnect",
+  "remove": "Remove",
+  "deleteFilesToo": "Its files on {{name}} are deleted too."
+}

@@ -1,0 +1,59 @@
+{
+  "cancel": "Cancel",
+  "forward": "Forward",
+  "help": "Help",
+  "back": "Back",
+  "loading": "Loading...",
+  "save": "Save",
+  "delete": "Delete",
+  "confirm": "Confirm",
+  "close": "Close",
+  "optional": "Optional",
+  "copy": "Copy",
+  "copied": "Copied!",
+  "error": "Error",
+  "success": "Success",
+  "networkError": "Network error. Please try again.",
+  "tooManyRequests": "Too many requests. Please try again later.",
+  "myServers": "My servers",
+  "settings": "Settings",
+  "adminConsole": "Admin console",
+  "signOut": "Sign out",
+  "user": "User",
+  "pageNotFound": "Page not found",
+  "goHome": "Go home",
+  "desktopLink": {
+    "ask": "Open RunHQ links in the app?",
+    "openInApp": "Open in the RunHQ app",
+    "openHere": "Open here",
+    "getApp": "Get the app",
+    "opened": "Opened in the RunHQ app",
+    "openAgain": "Open again",
+    "alwaysHere": "Always open links in this browser"
+  },
+  "jobLink": {
+    "notFound": {
+      "title": "Job not found",
+      "body": "This job may have been deleted, or you no longer have access to the server it lives on.",
+      "goHome": "Go home"
+    }
+  },
+  "taskLink": {
+    "notFound": {
+      "title": "Task not found",
+      "body": "This task may have been deleted, or you no longer have access to the server it lives on.",
+      "goHome": "Go home"
+    }
+  },
+  "redirectingToAdmin": "Redirecting to admin console...",
+  "deleteServer": "Delete server",
+  "deleting": "Deleting...",
+  "deleteConfirmTypePrompt": "Type <strong>{{name}}</strong> to confirm.",
+  "theme": "Theme",
+  "themeDark": "Dark",
+  "themeDaylight": "Daylight",
+  "themeSand": "Sand",
+  "themeDarkGist": "Soft and dim",
+  "themeDaylightGist": "Light and cool",
+  "themeSandGist": "Light and warm"
+}

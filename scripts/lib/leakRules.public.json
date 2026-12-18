@@ -1,0 +1,196 @@
+{
+  "$comment": "Public leak rules for the RunHQ Community tree, run by scripts/leak-scan.mjs (engine: scripts/lib/communityLeakScan.mjs). Every hit fails CI. Allowlists live here, next to their rule, never inline in source. The RunHQ export adds a private rule set on top of this one.",
+  "version": 1,
+  "rules": [
+    {
+      "id": "runhq-host",
+      "kind": "regex",
+      "description": "RunHQ hosted-service hostname or address (only the public signup link and the security contact may appear)",
+      "pattern": "(?:[A-Za-z0-9][A-Za-z0-9._%+-]*@|https?://)?(?:[A-Za-z0-9-]+\\.)*runhq\\.io\\b(?:[/?#][^\\s'\"\\x60<>)\\]]*)?",
+      "flags": "i",
+      "allow": [
+        "https://runhq\\.io/signup(?:[/?#][^\\s'\"\\x60<>)\\]]*)?",
+        "security@runhq\\.io"
+      ]
+    },
+    {
+      "id": "email-address",
+      "kind": "email",
+      "$comment": "allowAddresses beyond the security contact and git/GitHub forms: noreply@anthropic.com is Claude's own commit identity (the agent commits as Claude, a public, non-personal address); i@izs.me is the npm registry's deprecation notice text that pnpm copies into pnpm-lock.yaml for old glob/rimraf/inflight releases.",
+      "description": "E-mail address outside the reserved example domains",
+      "allowDomains": ["example.com", "example.org", "example.net"],
+      "allowTlds": ["test", "example", "invalid", "localhost"],
+      "allowAddresses": [
+        "security@runhq\\.io",
+        "git@(?:github\\.com|gitlab\\.com|bitbucket\\.org)",
+        "noreply@github\\.com",
+        "(?:[0-9]+\\+)?[a-z0-9-]+@users\\.noreply\\.github\\.com",
+        "noreply@anthropic\\.com",
+        "i@izs\\.me"
+      ]
+    },
+    {
+      "id": "public-ipv4",
+      "kind": "ipv4",
+      "description": "IPv4 address outside the documentation, private, loopback and other IANA special-purpose (non-global) ranges",
+      "$comment": "The /32s are the first addresses outside a non-global block that no documentation range borders: 172.15.0.1 and 172.32.0.1 on either side of 172.16.0.0/12, and 128.0.0.1 just past 127.0.0.0/8. Network-policy tests need them to prove those ranges end where they should.",
+      "allowCidrs": [
+        "0.0.0.0/8",
+        "10.0.0.0/8",
+        "100.64.0.0/10",
+        "127.0.0.0/8",
+        "128.0.0.1/32",
+        "169.254.0.0/16",
+        "172.15.0.1/32",
+        "172.16.0.0/12",
+        "172.32.0.1/32",
+        "192.0.0.0/24",
+        "192.0.2.0/24",
+        "192.168.0.0/16",
+        "198.18.0.0/15",
+        "198.51.100.0/24",
+        "203.0.113.0/24",
+        "224.0.0.0/4",
+        "240.0.0.0/4"
+      ]
+    },
+    {
+      "id": "private-key",
+      "kind": "regex",
+      "description": "PEM/PGP private key with key material (generate test keys at runtime)",
+      "secret": true,
+      "pattern": "-----BEGIN[ A-Z0-9]*PRIVATE KEY(?: BLOCK)?-----(?:\\\\[rn]|\\s|[\"'\\x60,+])*[A-Za-z0-9+/=]{40,}"
+    },
+    {
+      "id": "llm-api-key",
+      "kind": "regex",
+      "description": "Anthropic/OpenAI-style API key",
+      "secret": true,
+      "pattern": "\\bsk-(?:ant-[a-z0-9]+-|proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,}",
+      "require": ["[0-9]"]
+    },
+    {
+      "id": "github-token",
+      "kind": "regex",
+      "description": "GitHub token",
+      "secret": true,
+      "pattern": "\\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})"
+    },
+    {
+      "id": "aws-access-key-id",
+      "kind": "regex",
+      "description": "AWS access key id",
+      "secret": true,
+      "pattern": "\\b(?:AKIA|ASIA|ABIA|ACCA)[A-Z0-9]{16}\\b"
+    },
+    {
+      "id": "google-api-key",
+      "kind": "regex",
+      "description": "Google API key",
+      "secret": true,
+      "pattern": "\\bAIza[0-9A-Za-z_-]{35}"
+    },
+    {
+      "id": "slack-token",
+      "kind": "regex",
+      "description": "Slack token",
+      "secret": true,
+      "pattern": "\\bxox[abposr]-[A-Za-z0-9-]{10,}"
+    },
+    {
+      "id": "stripe-secret",
+      "kind": "regex",
+      "description": "Stripe API key or webhook secret",
+      "secret": true,
+      "pattern": "\\b(?:(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{10,}|whsec_[A-Za-z0-9]{16,})"
+    },
+    {
+      "id": "stripe-object-id",
+      "kind": "regex",
+      "description": "Stripe object id (customer, subscription, price, account, …)",
+      "pattern": "\\b(?:acct|cus|sub|si|price|prod|pi|pm|seti|in|ii|ch|re|evt|cs_live|cs_test|plink|promo|txn|py|src|card|ba)_[A-Za-z0-9]{14,}\\b",
+      "require": ["_[A-Za-z0-9]*[0-9]", "_[A-Za-z0-9]*[A-Z]", "_[A-Za-z0-9]*[a-z]"]
+    },
+    {
+      "id": "runhq-server-token",
+      "kind": "regex",
+      "description": "RunHQ server/workspace token",
+      "secret": true,
+      "pattern": "\\b(?:bxt|wst)_[A-Za-z0-9]{8,}"
+    },
+    {
+      "id": "do-api-token",
+      "kind": "regex",
+      "description": "dop_v1/doo_v1/dor_v1 API token",
+      "secret": true,
+      "pattern": "\\bdo[opr]_v1_[A-Za-z0-9]{8,}"
+    },
+    {
+      "id": "cloudflare-api-token",
+      "kind": "regex",
+      "description": "Cloudflare account API token",
+      "secret": true,
+      "pattern": "\\bcfat_[A-Za-z0-9_-]{20,}"
+    },
+    {
+      "id": "fly-token",
+      "kind": "regex",
+      "description": "Fly.io token",
+      "secret": true,
+      "pattern": "FlyV1 fm[12][a-z]?_[A-Za-z0-9+/=_-]{8,}"
+    },
+    {
+      "id": "npm-token",
+      "kind": "regex",
+      "description": "npm access token",
+      "secret": true,
+      "pattern": "\\bnpm_[A-Za-z0-9]{36}\\b"
+    },
+    {
+      "id": "jwt",
+      "kind": "regex",
+      "description": "JSON Web Token literal (sign test tokens at runtime)",
+      "secret": true,
+      "pattern": "\\beyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}"
+    },
+    {
+      "id": "vapid-public-key",
+      "kind": "regex",
+      "description": "Web Push VAPID key (a deployment's identity; configure it, don't commit it)",
+      "pattern": "(?:^|[^A-Za-z0-9_-])B[A-Za-z0-9_-]{86}(?:[^A-Za-z0-9_-]|$)",
+      "require": ["[0-9]", "[a-z]", "[A-Z].*[A-Z]"]
+    },
+    {
+      "id": "google-analytics-id",
+      "kind": "regex",
+      "description": "Google Analytics measurement id (the public build has no telemetry)",
+      "pattern": "\\b(?:G-[A-Z0-9]{8,12}|UA-[0-9]{4,10}-[0-9]{1,4})\\b",
+      "require": ["[0-9]"]
+    },
+    {
+      "id": "cloudflare-id",
+      "kind": "regex",
+      "description": "Cloudflare account or zone id",
+      "pattern": "(?:cloudflare|cf)?[_-]?(?:account|zone)[_-]?id[\"'\\s:=]{1,6}[0-9a-f]{32}\\b",
+      "flags": "i"
+    },
+    {
+      "id": "scanner-suppression",
+      "kind": "regex",
+      "description": "Inline secret-scanner suppression (allowlists belong in the rule set, not in source)",
+      "pattern": "gitleaks[:]allow|trufflehog[:]ignore"
+    },
+    {
+      "id": "secret-assignment",
+      "kind": "regex",
+      "description": "High-entropy literal assigned to a secret-named key",
+      "secret": true,
+      "gitleaks": false,
+      "pattern": "\\b[a-z0-9_]*(?:api[_-]?key|secret|token|passw(?:or)?d|credential|private[_-]?key)[a-z0-9_]*[\"']?\\s*[:=]\\s*[\"'\\x60]([A-Za-z0-9+/_=.~-]{20,})[\"'\\x60]",
+      "$comment": "require: the quoted value has a character that is not a letter. Generated secrets of 20+ characters almost always contain a digit or symbol; letters-only values are identifiers (i18n keys like 'securityActivityPasswordChanged').",
+      "flags": "i",
+      "require": ["[\"'\\x60][^\"'\\x60]*[^A-Za-z\"'\\x60][^\"'\\x60]*[\"'\\x60]$"],
+      "entropy": { "group": 1, "min": 4.0 }
+    }
+  ]
+}

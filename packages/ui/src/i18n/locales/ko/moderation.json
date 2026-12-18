@@ -1,0 +1,14 @@
+{
+  "banUser": "{{name}}님을 차단하시겠습니까?",
+  "banDescription": "이 사용자는 서버에서 영구 차단되며 다시 참여할 수 없습니다.",
+  "reasonForBan": "차단 사유",
+  "deleteMessages": "메시지 삭제",
+  "dontDeleteAny": "삭제하지 않음",
+  "previousHour": "최근 1시간",
+  "previous6Hours": "최근 6시간",
+  "previous12Hours": "최근 12시간",
+  "previous24Hours": "최근 24시간",
+  "previous7Days": "최근 7일",
+  "ban": "차단",
+  "banning": "차단 중..."
+}

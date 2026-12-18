@@ -1,0 +1,14 @@
+{
+  "banUser": "Ban {{name}}?",
+  "banDescription": "They will be permanently banned from the server and unable to rejoin.",
+  "reasonForBan": "Reason for ban",
+  "deleteMessages": "Delete messages",
+  "dontDeleteAny": "Don't delete any",
+  "previousHour": "Previous hour",
+  "previous6Hours": "Previous 6 hours",
+  "previous12Hours": "Previous 12 hours",
+  "previous24Hours": "Previous 24 hours",
+  "previous7Days": "Previous 7 days",
+  "ban": "Ban",
+  "banning": "Banning..."
+}

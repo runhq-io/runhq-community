@@ -1,0 +1,57 @@
+{
+  "verbs": [
+    "adapting", "aligning", "analyzing", "architecting", "arranging", "assembling", "balancing", "batching", "benchmarking", "blending",
+    "boosting", "brainstorming", "building", "calibrating", "cataloging", "charting", "checking", "clarifying", "cleaning", "clustering",
+    "coaching", "coding", "collecting", "combining", "communicating", "compiling", "composing", "compressing", "computing", "connecting",
+    "constructing", "consulting", "coordinating", "correcting", "crafting", "creating", "curating", "debugging", "deciding", "decorating",
+    "defining", "delivering", "demonstrating", "deploying", "designing", "detecting", "developing", "diagramming", "discovering", "documenting",
+    "drafting", "driving", "editing", "elevating", "enabling", "encoding", "enhancing", "enriching", "estimating", "evaluating",
+    "examining", "executing", "expanding", "explaining", "exploring", "extracting", "factfinding", "filtering", "finalizing", "fixing",
+    "forecasting", "formatting", "forging", "fostering", "gathering", "generating", "guiding", "harmonizing", "helping", "highlighting",
+    "hosting", "identifying", "improving", "indexing", "informing", "integrating", "interpreting", "inventing", "iterating", "joining",
+    "juggling", "labeling", "launching", "learning", "linking", "listing", "loading", "mapping", "measuring", "mentoring",
+    "merging", "mining", "modeling", "monitoring", "navigating", "negotiating", "noting", "observing", "optimizing", "organizing",
+    "outlining", "packaging", "pairing", "parsing", "planning", "polishing", "predicting", "preparing", "presenting", "prioritizing",
+    "processing", "profiling", "programming", "prototyping", "publishing", "querying", "ranking", "refactoring", "refining", "reviewing",
+    "routing", "running", "scheduling", "scoring", "searching", "selecting", "shaping", "sharing", "simplifying", "sketching",
+    "solving", "sorting", "speeding", "stabilizing", "standardizing", "streamlining", "structuring", "summarizing", "supporting", "syncing",
+    "tagging", "teaching", "testing", "threading", "tuning", "updating", "uplifting", "validating", "visualizing", "writing"
+  ],
+  "adjectives": [
+    "wacky", "sneaky", "quirky", "zany", "goofy", "playful", "curious", "clever", "brave", "bold",
+    "cheerful", "chill", "cozy", "dapper", "daring", "dreamy", "eager", "earnest", "friendly", "funny",
+    "gentle", "glowing", "happy", "helpful", "jolly", "kind", "lively", "mellow", "neat", "nimble",
+    "peppy", "perky", "plucky", "polite", "proud", "quick", "quiet", "radiant", "sassy", "silly",
+    "snappy", "sparkly", "spunky", "sunny", "swift", "tidy", "witty", "wise", "bouncy", "bubbly",
+    "calm", "charming", "crafty", "cuddly", "elegant", "fancy", "fizzy", "glad", "graceful", "groovy",
+    "handy", "hearty", "jumpy", "keen", "lucky", "mighty", "nifty", "perceptive", "puzzly", "snazzy",
+    "spry", "steady", "sturdy", "thoughtful", "tiny", "upright", "vivid", "warm", "whimsical", "yummy"
+  ],
+  "animals": [
+    "aardvark", "albatross", "alligator", "alpaca", "anaconda", "antelope", "armadillo", "axolotl", "badger", "barracuda",
+    "bat", "beetle", "bison", "blackbird", "bluejay", "bobcat", "buffalo", "butterfly", "camel",
+    "capybara", "caracal", "cardinal", "caribou", "catfish", "chameleon", "cheetah", "chinchilla", "chipmunk", "cicada",
+    "clam", "cockle", "condor", "cormorant", "cougar", "coyote", "crab", "crane", "crocodile", "crow",
+    "dingo", "dolphin", "dragonfly", "duck", "eagle", "echidna", "eel", "egret", "eland", "elephant",
+    "elk", "falcon", "ferret", "finch", "firefly", "flamingo", "fox", "frog", "gazelle", "gecko",
+    "giraffe", "sugarglider", "gnu", "goose", "gopher", "grasshopper", "grouse", "guppy", "haddock",
+    "hamster", "hare", "harrier", "hawk", "hedgehog", "heron", "herring", "hippo", "hornet", "horse",
+    "hummingbird", "hyena", "ibex", "ibis", "iguana", "jackal", "jaguar", "jellyfish", "kangaroo", "katydid",
+    "kingfisher", "kiwi", "koala", "kookaburra", "krill", "ladybug", "lamprey", "lemming", "leopard",
+    "lion", "lizard", "llama", "lobster", "loon", "lynx", "mackerel", "magpie", "manatee", "manta",
+    "marmot", "meerkat", "mink", "moose", "moth", "narwhal", "newt", "nightjar", "octopus", "okapi",
+    "opossum", "oriole", "osprey", "ostrich", "otter", "owl", "oyster", "pangolin", "panther", "parakeet",
+    "parrot", "peacock", "pelican", "penguin", "perch", "pheasant", "pika", "piranha", "platypus", "puffin",
+    "python", "quail", "rabbit", "raccoon", "ram", "raven", "reindeer", "rhino", "roadrunner", "robin",
+    "salamander", "salmon", "sandpiper", "sardine", "scarab", "seahorse", "seal", "serval", "shark", "sheep",
+    "skunk", "sloth", "snail", "snake", "sparrow", "squid", "starfish", "stingray", "stork", "swan",
+    "tapir", "tern", "tiger", "toad", "toucan", "trout", "turtle", "urchin", "vicuna",
+    "viper", "vole", "walrus", "warthog", "wasp", "weasel", "whale", "wildcat", "wolverine", "wombat",
+    "woodpecker", "yak", "zebra"
+  ],
+  "blocked": {
+    "verbs": ["killing", "slaying", "hurting", "attacking", "stealing", "hacking"],
+    "animals": ["ass", "donkey", "ape", "monkey", "baboon", "booby", "beaver", "cockatoo", "cockroach", "titmouse"],
+    "adjectives": []
+  }
+}

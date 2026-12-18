@@ -1,0 +1,7 @@
+packages:
+  - 'packages/protocol'
+  - 'packages/shared'
+  - 'packages/runtime'
+  - 'packages/ui'
+  - 'server'
+  - 'client'

@@ -1,0 +1,17 @@
+{
+  "canvas": {
+    "state": {
+      "idle":    "idle",
+      "pending": "pending",
+      "running": "running",
+      "success": "completed",
+      "error":   "failed",
+      "skipped": "skipped"
+    },
+    "announcement": "{{nodeLabel}} {{state}}",
+    "legend": {
+      "title": "Legend",
+      "active": "Active — currently executing"
+    }
+  }
+}

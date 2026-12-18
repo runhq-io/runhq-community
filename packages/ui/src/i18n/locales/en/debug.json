@@ -1,0 +1,10 @@
+{
+  "loadingDebugData": "Loading debug data...",
+  "agentNotFound": "Agent not found: {{id}}",
+  "closeWindow": "Close Window",
+  "tabDebug": "Debug",
+  "tabSettings": "Settings",
+  "noJobSelected": "No job selected. Job settings require an active job.",
+  "somethingWentWrong": "Something went wrong",
+  "renderCrash": "The UI crashed during render. Open DevTools console for details."
+}

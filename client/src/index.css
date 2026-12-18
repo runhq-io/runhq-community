@@ -1,0 +1,454 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* CSS Variables for theming */
+:root {
+  /* The app is dark-themed end to end. Declaring the color scheme makes the
+     browser render NATIVE controls — <select> option popups, checkboxes, date
+     pickers, form scrollbars — in dark mode too. Without this, a native
+     <select>'s dropdown popup renders on a light system background while our
+     option text stays white (inherited from the dark select), so unselected
+     options are white-on-white and invisible (e.g. the GitHub account picker). */
+  color-scheme: dark;
+  --background: #0f172a;
+  --foreground: #f8fafc;
+  --card: #1e293b;
+  --card-foreground: #f8fafc;
+  --border: #334155;
+  --primary: #3b82f6;
+  --primary-foreground: #ffffff;
+  --secondary: #475569;
+  --secondary-foreground: #f8fafc;
+  --accent: #0ea5e9;
+  --accent-foreground: #ffffff;
+  --muted: #64748b;
+  --text-muted: #94a3b8;
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --error: #ef4444;
+
+  /* The top bar's IDENTITY ROW — the band carrying the account badge and the
+     chat launcher. Declared once, here, because two things measure by it and
+     neither may guess the other's number: the row sets its own height from it
+     (`ProjectNavbar`) and the chat panel offsets its top by it (`ChatDock`),
+     which is how the panel comes to cover the TOOLS row below it and nothing
+     above. Touch-sized on a phone, tighter from `lg` up — the same 1024px
+     step `useIsMobile` uses, so JS and CSS never disagree about which one is
+     on screen. */
+  --runhq-navbar-identity-h: 2.75rem; /* h-11 */
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --runhq-navbar-identity-h: 2.25rem; /* h-9 */
+  }
+}
+
+/* Custom scrollbar — on the palette's greys (tailwind.config.js area palettes). */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgb(var(--slate-800));
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--slate-600));
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--slate-500));
+}
+
+/* Slim scrollbar for the workspace sidebar */
+.sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--slate-600)) transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgb(var(--slate-600));
+  border-radius: 2px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--slate-500));
+}
+
+/* xterm.js - ensure terminal fills its container */
+.xterm {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* Prevent text selection on UI chrome (sidebar, buttons, tabs, etc.)
+   but preserve it inside content areas like chat messages and terminals */
+#root {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Re-enable text selection in content areas and form inputs */
+.selectable-content,
+.selectable-content *,
+input,
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* Code is inherently copyable content — keep it selectable everywhere
+   (snippets, config keys, commands) regardless of surrounding chrome. */
+pre,
+pre *,
+code,
+kbd,
+samp {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* Legacy utility class */
+.no-select {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Smooth transitions */
+* {
+  transition-property: background-color, border-color, color, fill, stroke;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  transition-duration: 150ms;
+}
+
+/* A form control's intrinsic width (`size=20` — roughly twenty characters)
+   is never a layout intent here: every input is sized by its row. But a flex
+   or grid item will not shrink below that intrinsic width (`min-width: auto`),
+   so an `<input class="flex-1">` beside a button overflows its card on a phone
+   and makes the whole page scroll sideways. Let controls shrink to what the
+   row gives them. */
+input, select, textarea {
+  min-width: 0;
+}
+
+/* …except a checkbox or radio, whose intrinsic size IS its layout intent.
+   The rule above removes its flex floor, so beside a label that wraps (a
+   long line of help text) the row squeezes it to a dot — the Sandbox
+   "Enable sandbox" box on a phone. It never gives width back. */
+input[type='checkbox'], input[type='radio'] {
+  flex-shrink: 0;
+}
+
+/* RunHQ desktop draws its own title bar (DesktopTitleBar) where the window's
+   frame was; the OS keeps only its window controls, over it. Its height is the
+   window's (Window Controls Overlay, set in apps/desktop mainWindow.ts) and
+   the app sits below it. 0 on the web, and in full screen. */
+:root {
+  --titlebar-height: 0px;
+}
+html.has-titlebar {
+  --titlebar-height: env(titlebar-area-height, 0px);
+}
+
+/* Base styles */
+html, body, #root {
+  height: 100vh; /* before dvh (iOS < 15.4) */
+  height: calc(100dvh - var(--keyboard-inset, 0px));
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+#root {
+  margin-top: var(--titlebar-height);
+  height: calc(100vh - var(--titlebar-height));
+  height: calc(100dvh - var(--keyboard-inset, 0px) - var(--titlebar-height));
+}
+
+/* Viewport-aware height: the dynamic viewport, which the browser keeps
+   current itself, less RunHQ desktop's title bar and the on-screen keyboard (`--keyboard-inset`, set by
+   useKeyboardInset — iOS's keyboard covers the page without resizing dvh).
+   Never a JS snapshot of an absolute height: a stale one left the app laid
+   out at half the screen until a reload. */
+.h-viewport {
+  height: calc(100vh - var(--titlebar-height));
+  height: calc(100dvh - var(--keyboard-inset, 0px) - var(--titlebar-height));
+}
+
+/* Inter (SIL OFL), variable weight 400–700, self-hosted so no third-party
+   request is made and every OS draws the conversation the same way. Latin and
+   Latin-Extended only: the reading face is for prose the model writes; the
+   rest of the app stays on the system stack. Served from /fonts with the
+   assets' long cache (see public/_headers). */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/inter-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/inter-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* Source Serif 4 (SIL OFL, Adobe), variable weight 200–900, roman + italic:
+   the face a model's reply is set in, as Claude's own chat sets its replies
+   in a serif while the person's words stay in a sans (see chat/chatProse).
+   Self-hosted and Latin-only for the same reasons as Inter above. */
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url('/fonts/source-serif-4-latin-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url('/fonts/source-serif-4-latin-ext-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: italic;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url('/fonts/source-serif-4-latin-italic.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: italic;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url('/fonts/source-serif-4-latin-ext-italic.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+body {
+  @apply bg-slate-900 text-slate-100 antialiased;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell,
+    'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Focus visible outline */
+:focus-visible {
+  @apply outline-none ring-2 ring-blue-500 ring-offset-2 ring-offset-slate-900;
+}
+
+/* Status indicator pulse */
+.animate-pulse-ring {
+  animation: pulseRing 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes pulseRing {
+  0% {
+    transform: scale(0.8);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+
+/* The assistant's navigate.focus highlight — added by focusAnchor()
+   (components/chat/assistant/anchors.ts) for a moment on the field the user
+   was sent to. Violet, so it reads as "the assistant is pointing here" rather
+   than as the blue keyboard-focus ring or an amber/red validation state. */
+.assistant-focus-ring {
+  outline: 2px solid rgb(167 139 250);
+  outline-offset: 4px;
+  border-radius: 6px;
+  transition: outline-color 0.3s;
+}
+
+/* Card component */
+.card {
+  @apply bg-slate-800 border border-slate-700 rounded-lg;
+}
+
+/* Button components */
+.btn {
+  @apply px-4 py-2 rounded-md font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed;
+}
+
+.btn-primary {
+  @apply bg-blue-600 text-white hover:bg-blue-700;
+}
+
+.btn-secondary {
+  @apply bg-slate-700 text-slate-200 hover:bg-slate-600;
+}
+
+/* Input component */
+.input {
+  @apply bg-slate-800 border border-slate-600 rounded-md px-3 py-2 text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent;
+}
+
+/* Status dot */
+.status-dot {
+  @apply w-2 h-2 rounded-full;
+}
+
+/* Text utilities */
+.text-muted {
+  color: var(--text-muted);
+}
+
+.text-secondary {
+  color: var(--secondary);
+}
+
+/* ============================================================================
+   Mobile Styles
+   ============================================================================ */
+
+/* Prevent zoom on input focus (iOS) */
+@media (max-width: 1023px) {
+  input, textarea, select {
+    font-size: 16px !important;
+  }
+}
+
+/* Safe area padding for notched phones */
+@supports (padding: env(safe-area-inset-bottom)) {
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .safe-top {
+    padding-top: env(safe-area-inset-top);
+  }
+}
+
+/* Mobile drawer overlay */
+.mobile-drawer-backdrop {
+  @apply fixed inset-0 bg-black/60 z-40;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.mobile-drawer {
+  @apply fixed top-0 left-0 bottom-0 z-50 flex;
+  transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform;
+}
+
+.mobile-drawer.closed {
+  transform: translateX(-100%);
+}
+
+.mobile-drawer.open {
+  transform: translateX(0);
+}
+
+/* Mobile bottom bar */
+.mobile-bottom-bar {
+  @apply fixed bottom-0 left-0 right-0 bg-slate-800 border-t border-slate-700 z-30;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Hide scrollbars on mobile for cleaner look */
+@media (max-width: 1023px) {
+  ::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+  }
+}
+
+/* Disable hover effects on touch devices */
+@media (hover: none) {
+  .hover\:bg-slate-700:hover {
+    background-color: inherit;
+  }
+}
+
+/* Auto-heal banner (components/AutoHealBanner.tsx) slides in from the top. */
+@keyframes auto-heal-banner-slide-in {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(0); }
+}
+
+/* ============================================================================
+   Workflow canvas — execution spotlight.
+
+   One signal: the node currently executing gets a high-salience ring +
+   pulse. Everything else renders at its resting type color. No sticky
+   success/error/skipped border states (incoherent under loops) — pass/fail
+   history lives in the run log.
+   ============================================================================ */
+
+@keyframes wf-active-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(var(--blue-500) / 0.55); }
+  50%      { box-shadow: 0 0 0 7px rgb(var(--blue-500) / 0); }
+}
+
+.wf-active {
+  animation: wf-active-pulse 1.2s ease-in-out infinite;
+  border-color: rgb(var(--blue-500)) !important;
+}
+
+/* Reduced motion: keep the high-contrast ring, drop the pulsing animation. */
+.wf-active-reduced-motion {
+  animation: none;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.7);
+}
+
+/* ============================================================================
+   Edge traversal — marching-ants animation, scoped to the .wf-edge-traversed
+   class added by AnimatedEdge for 600ms after the matching event arrives.
+   ============================================================================ */
+
+@keyframes wf-edge-march {
+  to { stroke-dashoffset: -16; }
+}
+.wf-edge-traversed {
+  stroke-dasharray: 8 4;
+  animation: wf-edge-march 0.6s linear 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wf-edge-traversed {
+    animation: none !important;
+    /* Static accent flash via stroke-opacity instead of a marquee. */
+    filter: drop-shadow(0 0 2px rgba(59, 130, 246, 0.8));
+  }
+}
+
+/* Find in the Formatted chat (components/claudeCode/chatFindHighlights.ts):
+   every match, and the one the find is on — the warn family, as the
+   Terminal view's find paints them (terminalSearchDecorationsFrom). */
+::highlight(chat-find) {
+  background-color: rgb(var(--amber-900));
+  color: rgb(var(--slate-100));
+}
+
+::highlight(chat-find-current) {
+  background-color: rgb(var(--amber-600));
+  color: rgb(var(--slate-950));
+}

@@ -1,0 +1,44 @@
+# RunHQ Community — Docker Compose / Podman Compose.
+#
+#   docker compose -f docker/compose.yaml up -d --build
+#   docker compose -f docker/compose.yaml logs runhq     # one-time sign-in link
+#
+# Secure defaults: the port is published on 127.0.0.1 only, the container runs as an
+# unprivileged user with a read-only root filesystem and no added capabilities, and
+# all state lives in the named volume `runhq-data`. To reach RunHQ from other
+# machines put a TLS proxy in front (docs/install.md) — do not just change the bind
+# address.
+
+name: runhq
+
+services:
+  runhq:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: runhq-community:local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${RUNHQ_PORT:-3001}:3001"
+    volumes:
+      - runhq-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=1g
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    init: false # tini is the image's entrypoint
+    environment:
+      # Model provider keys are configured in the app (stored encrypted in the data
+      # volume). Anything set here is visible to `docker inspect`.
+      TZ: ${TZ:-UTC}
+      # Where `ports` publishes the server: the host's loopback only. The server
+      # listens on every interface of the container, which it refuses to do
+      # without TLS unless told it is reachable through this address alone; it
+      # is also the address in the sign-in link and the port previews use.
+      RUNHQ_PUBLISHED_AT: 127.0.0.1:${RUNHQ_PORT:-3001}
+
+volumes:
+  runhq-data:

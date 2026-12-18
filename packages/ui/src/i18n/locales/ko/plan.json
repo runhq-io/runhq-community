@@ -1,0 +1,10 @@
+{
+  "choosePlan": "요금제 선택",
+  "publicPortsNotOnPlan": "공개 포트는 {{plan}} 요금제에 없습니다.",
+  "publicPortsNotOnOwnersPlan": "공개 포트는 이 워크스페이스의 요금제에 없습니다.",
+  "aiSignInRequired": "이 컴퓨터에서 Claude Code 또는 Codex에 로그인하세요.",
+  "aiSignInRequiredMember": "소유자가 이 컴퓨터에서 Claude Code 또는 Codex에 로그인해야 합니다.",
+  "signInClaude": "Claude 로그인",
+  "signInCodex": "Codex",
+  "ownerSignInOnly": "워크스페이스 소유자만 여기서 로그인할 수 있습니다."
+}

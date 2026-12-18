@@ -1,0 +1,59 @@
+{
+  "cancel": "취소",
+  "forward": "앞으로",
+  "help": "도움말",
+  "back": "뒤로",
+  "loading": "로딩 중...",
+  "save": "저장",
+  "delete": "삭제",
+  "confirm": "확인",
+  "close": "닫기",
+  "optional": "선택사항",
+  "copy": "복사",
+  "copied": "복사됨!",
+  "error": "오류",
+  "success": "성공",
+  "networkError": "네트워크 오류가 발생했습니다. 다시 시도해주세요.",
+  "tooManyRequests": "요청이 너무 많습니다. 잠시 후 다시 시도해주세요.",
+  "myServers": "내 서버",
+  "settings": "설정",
+  "adminConsole": "관리자 콘솔",
+  "signOut": "로그아웃",
+  "user": "사용자",
+  "pageNotFound": "페이지를 찾을 수 없습니다",
+  "goHome": "홈으로",
+  "desktopLink": {
+    "ask": "RunHQ 링크를 앱에서 열까요?",
+    "openInApp": "RunHQ 앱에서 열기",
+    "openHere": "여기서 열기",
+    "getApp": "앱 받기",
+    "opened": "RunHQ 앱에서 열었습니다",
+    "openAgain": "다시 열기",
+    "alwaysHere": "항상 이 브라우저에서 열기"
+  },
+  "jobLink": {
+    "notFound": {
+      "title": "작업을 찾을 수 없습니다",
+      "body": "이 작업이 삭제되었거나 해당 서버에 더 이상 접근할 수 없습니다.",
+      "goHome": "홈으로"
+    }
+  },
+  "taskLink": {
+    "notFound": {
+      "title": "작업을 찾을 수 없습니다",
+      "body": "이 작업이 삭제되었거나, 작업이 속한 서버에 더 이상 접근할 수 없습니다.",
+      "goHome": "홈으로"
+    }
+  },
+  "redirectingToAdmin": "관리자 콘솔로 이동 중...",
+  "deleteServer": "서버 삭제",
+  "deleting": "삭제 중...",
+  "deleteConfirmTypePrompt": "확인하려면 아래에 <strong>{{name}}</strong>을(를) 입력하세요:",
+  "theme": "테마",
+  "themeDark": "다크",
+  "themeDaylight": "데이라이트",
+  "themeSand": "샌드",
+  "themeDarkGist": "부드럽고 어두운",
+  "themeDaylightGist": "밝고 차분한",
+  "themeSandGist": "밝고 따뜻한"
+}

@@ -1,0 +1,10 @@
+{
+  "choosePlan": "Choose a plan",
+  "publicPortsNotOnPlan": "Public ports aren't on {{plan}}.",
+  "publicPortsNotOnOwnersPlan": "Public ports aren't on this workspace's plan.",
+  "aiSignInRequired": "Sign in to Claude Code or Codex on this computer.",
+  "aiSignInRequiredMember": "The owner needs to sign in to Claude Code or Codex on this computer.",
+  "signInClaude": "Sign in to Claude",
+  "signInCodex": "Codex",
+  "ownerSignInOnly": "Only the workspace's owner can sign in here."
+}

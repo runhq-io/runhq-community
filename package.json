@@ -1,0 +1,31 @@
+{
+  "name": "runhq-community",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RunHQ Community: the open-source, self-hosted RunHQ",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "dev": "pnpm -F @runhq/server dev",
+    "dev:web": "pnpm -F @runhq/server-web dev",
+    "build": "pnpm -r build",
+    "test": "pnpm -F @runhq/server test && pnpm -F @runhq/server-web test:run && pnpm test:scripts",
+    "test:scripts": "vitest run scripts",
+    "lint": "pnpm -r --if-present lint",
+    "check-edition-isolation": "tsx scripts/check-edition-isolation.ts",
+    "check-oss-isolation": "tsx scripts/check-oss-package-isolation.ts",
+    "leak-scan": "node scripts/leak-scan.mjs",
+    "check-licenses": "node scripts/check-licenses.mjs",
+    "scan-artifacts": "node scripts/scan-artifacts.mjs",
+    "fetch-scanners": "node scripts/fetch-scanners.mjs"
+  },
+  "devDependencies": {
+    "rimraf": "^6.0.1",
+    "tsx": "^4.22.3",
+    "typescript": "^5.7.3",
+    "vitest": "^3.2.7"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "packageManager": "pnpm@9.15.4"
+}

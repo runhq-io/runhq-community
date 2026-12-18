@@ -1,0 +1,17 @@
+# Build context for docker/Dockerfile (context = repository root). Allowlist:
+# ignore everything, re-include what the Dockerfile COPYs.
+*
+!package.json
+!pnpm-workspace.yaml
+!pnpm-lock.yaml
+!.npmrc
+!tsconfig.json
+!packages
+!server
+!client
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+!client/.env.example

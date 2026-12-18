@@ -1,0 +1,23 @@
+{
+  "title": "Processes",
+  "processCount": " processes",
+  "shown": " (shown)",
+  "searchPlaceholder": "Search name, command, user or PID",
+  "headerPid": "PID",
+  "headerName": "Name",
+  "headerCpu": "CPU%",
+  "headerMemory": "Mem%",
+  "headerRam": "RAM",
+  "headerUser": "User",
+  "headerStatus": "Status",
+  "noMatches": "No processes match your search",
+  "noProcesses": "No processes found",
+  "terminateProcess": "Stop this process?",
+  "confirmTerminate": "SIGTERM asks it to exit; SIGKILL ends it at once.",
+  "labelPid": "PID:",
+  "labelName": "Name:",
+  "sigterm": "SIGTERM",
+  "sigkill": "SIGKILL",
+  "killProcess": "Stop process",
+  "cancel": "Cancel"
+}

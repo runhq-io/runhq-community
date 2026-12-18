@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-community/
+types/
+# @runhq/ui ships hand-written source types (not build output)
+!packages/ui/src/types/
+*.tsbuildinfo
+
+# Local data and secrets
+data/
+!packages/shared/src/data/
+*.db
+*.db-journal
+.env
+.env.local
+.env.*.local
+
+# Tooling
+coverage/
+logs/
+*.log
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

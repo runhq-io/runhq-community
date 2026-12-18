@@ -1,0 +1,43 @@
+{
+  "name": "@runhq/server-protocol",
+  "version": "0.1.0",
+  "description": "Wire protocol types and schemas for the RunHQ open-source edition",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./ee": {
+      "types": "./types/ee/index.d.ts",
+      "import": "./dist/ee/index.js"
+    }
+  },
+  "files": [
+    "dist/**",
+    "types/**",
+    "README.md",
+    "LICENSE"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/runhq-io/runhq.git",
+    "directory": "packages/protocol"
+  },
+  "scripts": {
+    "build": "npx tsc",
+    "clean": "npx rimraf dist types",
+    "dev": "npx tsc --watch",
+    "test": "npx vitest run"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3",
+    "vitest": "^2.1.8"
+  },
+  "dependencies": {
+    "zod": "^3"
+  }
+}

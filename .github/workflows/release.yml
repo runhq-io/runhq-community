@@ -1,0 +1,168 @@
+name: Release
+
+# A signed tag vX.Y.Z publishes: the container image (multi-arch, signed with
+# cosign keyless, SLSA provenance attested, CycloneDX SBOM), the source archive
+# (CycloneDX SBOM, provenance) and a cosign-signed SHA256SUMS. Publishing jobs run
+# in the protected `release` environment (required reviewers, tag-only).
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions: read-all
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/runhq-community
+
+jobs:
+  verify:
+    name: Build, test and scan the release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test
+      - run: pnpm check-edition-isolation
+      - run: node scripts/leak-scan.mjs
+      - run: node scripts/check-licenses.mjs
+      - name: Scan build artefacts (leak scanner + gitleaks + trufflehog)
+        run: node scripts/scan-artifacts.mjs server/dist client/dist packages/protocol/dist packages/shared/dist packages/runtime/dist
+
+  image:
+    name: Container image
+    needs: verify
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: mode=max
+          sbom: true
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign the image (cosign keyless, Sigstore)
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "${IMAGE}@${DIGEST}"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+      - name: CycloneDX SBOM of the image
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          format: cyclonedx-json
+          output-file: runhq-community-image.cdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: Scan the image layers (trufflehog docker)
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          node scripts/fetch-scanners.mjs trufflehog | awk -F'\t' '{ print toupper($1) "=" $2 }' >> "$GITHUB_ENV"
+          . "$GITHUB_ENV"
+          "$TRUFFLEHOG" docker --image "${IMAGE}@${DIGEST}" --results=verified,unverified,unknown --fail --no-ignore-tag --no-update
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-sbom
+          path: runhq-community-image.cdx.json
+
+  publish:
+    name: Source archive, SBOM, checksums, GitHub release
+    needs: image
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Source archive
+        run: git archive --format=tar.gz --prefix="runhq-community-${GITHUB_REF_NAME}/" -o "runhq-community-${GITHUB_REF_NAME}.tar.gz" "$GITHUB_SHA"
+      - name: CycloneDX SBOM of the source (pnpm lockfile)
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: .
+          format: cyclonedx-json
+          output-file: runhq-community-source.cdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-sbom
+      - name: Checksums
+        run: sha256sum runhq-community-*.tar.gz runhq-community-*.cdx.json > SHA256SUMS
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign the checksums (cosign keyless)
+        run: cosign sign-blob --yes --bundle SHA256SUMS.sigstore.json SHA256SUMS
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            runhq-community-*.tar.gz
+            runhq-community-*.cdx.json
+            SHA256SUMS
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ needs.image.outputs.digest }}
+        run: |
+          cat > notes.md <<NOTES
+          Container image: \`${IMAGE}@${DIGEST}\`
+
+          Verify the image signature:
+          \`cosign verify ${IMAGE}@${DIGEST} --certificate-identity-regexp '^https://github.com/${GITHUB_REPOSITORY}/.github/workflows/release.yml@refs/tags/' --certificate-oidc-issuer https://token.actions.githubusercontent.com\`
+
+          Verify provenance: \`gh attestation verify oci://${IMAGE}@${DIGEST} --repo ${GITHUB_REPOSITORY}\`
+
+          Verify downloads: \`cosign verify-blob --bundle SHA256SUMS.sigstore.json --certificate-identity-regexp '^https://github.com/${GITHUB_REPOSITORY}/' --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS && sha256sum -c SHA256SUMS\`
+          NOTES
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md \
+            runhq-community-*.tar.gz runhq-community-*.cdx.json SHA256SUMS SHA256SUMS.sigstore.json

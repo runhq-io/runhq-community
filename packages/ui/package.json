@@ -1,0 +1,45 @@
+{
+  "name": "@runhq/ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./ee": "./src/ee/index.ts",
+    "./ee/*": "./src/ee/*.ts",
+    "./tokens": "./src/tokens/index.ts",
+    "./components/*": "./src/components/*",
+    "./stores/*": "./src/stores/*",
+    "./hooks/*": "./src/hooks/*",
+    "./platform/*": "./src/platform/*",
+    "./edition": "./src/edition/index.ts",
+    "./edition/*": "./src/edition/*.ts",
+    "./i18n/*": "./src/i18n/*.ts",
+    "./lib/dictation/*": "./src/lib/dictation/*.ts",
+    "./lib/*": "./src/lib/*"
+  },
+  "peerDependencies": {
+    "react": "^18.2.0 || ^19.0.0",
+    "react-dom": "^18.2.0 || ^19.0.0"
+  },
+  "dependencies": {
+    "@runhq/server-protocol": "workspace:*",
+    "@simplewebauthn/browser": "^13.3.0",
+    "lucide-react": "^0.294.0",
+    "zustand": "^4.4.7"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "check-boundaries": "tsx scripts/check-boundaries.ts"
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.0",
+    "@types/react-dom": "^18.2.0",
+    "tsx": "^4.22.3",
+    "typescript": "^5.3.0",
+    "vitest": "^2.1.8"
+  },
+  "license": "AGPL-3.0-only"
+}

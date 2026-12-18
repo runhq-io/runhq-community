@@ -1,0 +1,10 @@
+{
+  "loadingDebugData": "디버그 데이터 로딩 중...",
+  "agentNotFound": "에이전트를 찾을 수 없음: {{id}}",
+  "closeWindow": "창 닫기",
+  "tabDebug": "디버그",
+  "tabSettings": "설정",
+  "noJobSelected": "작업이 선택되지 않았습니다. 작업 설정에는 활성 작업이 필요합니다.",
+  "somethingWentWrong": "문제가 발생했습니다",
+  "renderCrash": "렌더링 중 UI가 충돌했습니다. 자세한 내용은 개발자 도구 콘솔을 확인하세요."
+}

@@ -1,0 +1,16 @@
+# Every change needs a maintainer's review; security-sensitive paths also need the
+# security owners (branch protection: "Require review from Code Owners").
+*                       @runhq-io/community-maintainers
+
+/.github/               @runhq-io/community-security
+/docker/                @runhq-io/community-security
+/scripts/               @runhq-io/community-security
+/server/src/auth/       @runhq-io/community-security
+/server/src/edition/    @runhq-io/community-security
+/.gitleaks.toml         @runhq-io/community-security
+/pnpm-lock.yaml         @runhq-io/community-security
+/SECURITY.md            @runhq-io/community-security
+
+/LICENSE                @runhq-io/community-legal
+/CLA.md                 @runhq-io/community-legal
+/TRADEMARKS.md          @runhq-io/community-legal

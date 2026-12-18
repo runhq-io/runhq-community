@@ -1,0 +1,17 @@
+{
+  "canvas": {
+    "state": {
+      "idle": "대기",
+      "pending": "준비 중",
+      "running": "실행 중",
+      "success": "완료",
+      "error": "실패",
+      "skipped": "건너뜀"
+    },
+    "announcement": "{{nodeLabel}} {{state}}",
+    "legend": {
+      "title": "범례",
+      "active": "활성 — 현재 실행 중"
+    }
+  }
+}
