@@ -19,8 +19,8 @@
     "fetch-scanners": "node scripts/fetch-scanners.mjs"
   },
   "devDependencies": {
-    "rimraf": "^6.0.1",
-    "tsx": "^4.22.3",
+    "rimraf": "^6.1.4",
+    "tsx": "^4.23.15",
     "typescript": "^5.7.3",
     "vitest": "^3.2.7"
   },
