@@ -14,8 +14,7 @@ import type {
  * itself; we still reject the all-whitespace case here so callers see a
  * structured rejection.
  */
-const setActiveGoalSchema = z
-  .object({
+const setActiveGoalSchema = z.strictObject({
     goal: z
       .string()
       .min(1, 'goal must be a non-empty string')
@@ -24,8 +23,7 @@ const setActiveGoalSchema = z
         `goal exceeds maximum length of ${ACTIVE_GOAL_MAX_LEN} characters`,
       )
       .refine((s) => s.trim().length > 0, 'goal must be a non-empty string'),
-  })
-  .strict();
+  });
 
 /**
  * Operator tool definition for `set_active_goal` (M8 D20).
@@ -70,7 +68,7 @@ export const setActiveGoalTool: OperatorTool<SetActiveGoalArgs, SetActiveGoalRes
   async execute(args, ctx, services): Promise<ToolResult> {
     const parsed = setActiveGoalSchema.safeParse(args);
     if (!parsed.success) {
-      return { ok: false, error: 'invalid_input', details: parsed.error.flatten() };
+      return { ok: false, error: 'invalid_input', details: z.flattenError(parsed.error) };
     }
     if (!services.activeGoals) {
       return { ok: false, error: 'tool_not_wired', details: 'activeGoals service missing' };

@@ -49,36 +49,36 @@ const WantDescription = Text(300).min(1);
 
 export const ErrandWant = z.discriminatedUnion('kind', [
   /** One file the errand downloaded in RunHQ Browser (never one the agent wrote). */
-  z.object({ kind: z.literal('file'), description: WantDescription }).strict(),
+  z.strictObject({ kind: z.literal('file'), description: WantDescription }),
   /** One finite number. */
-  z.object({ kind: z.literal('number'), description: WantDescription }).strict(),
+  z.strictObject({ kind: z.literal('number'), description: WantDescription }),
   /** Yes or no. */
-  z.object({ kind: z.literal('yesno'), description: WantDescription }).strict(),
+  z.strictObject({ kind: z.literal('yesno'), description: WantDescription }),
   /** Short text, at most `maxChars` (≤ ERRAND_TEXT_RESULT_MAX_CHARS). */
-  z.object({
+  z.strictObject({
     kind: z.literal('text'),
     description: WantDescription,
     maxChars: z.number().int().min(1).max(ERRAND_TEXT_RESULT_MAX_CHARS),
-  }).strict(),
+  }),
   /** Nothing comes back but done / not done (the errand is an action: "pay this invoice"). */
-  z.object({ kind: z.literal('done'), description: WantDescription }).strict(),
+  z.strictObject({ kind: z.literal('done'), description: WantDescription }),
 ]);
 export type ErrandWant = z.infer<typeof ErrandWant>;
 
-const FileData = z.object({
+const FileData = z.strictObject({
   name: Text(255).min(1),
   mime: Text(255),
   /** base64 of the bytes. */
   data: z.string().max(Math.ceil(DESKTOP_LINK_MAX_FILE_BYTES / 3) * 4),
-}).strict();
+});
 export type ErrandFile = z.infer<typeof FileData>;
 
 export const ErrandResult = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('file'), file: FileData }).strict(),
-  z.object({ kind: z.literal('number'), value: z.number().finite() }).strict(),
-  z.object({ kind: z.literal('yesno'), value: z.boolean() }).strict(),
-  z.object({ kind: z.literal('text'), text: Text(ERRAND_TEXT_RESULT_MAX_CHARS) }).strict(),
-  z.object({ kind: z.literal('done') }).strict(),
+  z.strictObject({ kind: z.literal('file'), file: FileData }),
+  z.strictObject({ kind: z.literal('number'), value: z.number() }),
+  z.strictObject({ kind: z.literal('yesno'), value: z.boolean() }),
+  z.strictObject({ kind: z.literal('text'), text: Text(ERRAND_TEXT_RESULT_MAX_CHARS) }),
+  z.strictObject({ kind: z.literal('done') }),
 ]);
 export type ErrandResult = z.infer<typeof ErrandResult>;
 

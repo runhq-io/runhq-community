@@ -5,7 +5,7 @@
  * undeclared field reach an unattended turn, is refused here at definition
  * time — a programming error, not a runtime surprise.
  */
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { ACTION_TOOL, READ_TOOL, type AssistantToolDefinition } from '@runhq/server-protocol';
 import type { ToolContext } from '../modules/types.js';
 import { assertClosedSchema, isOutsider, OutsiderFramingError } from './outsider.js';

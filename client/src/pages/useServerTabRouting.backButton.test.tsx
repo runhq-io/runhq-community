@@ -8,7 +8,7 @@
 import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
 import { render, waitFor, cleanup, act } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { BrowserRouter } from 'react-router-dom';
+import { BrowserRouter } from 'react-router';
 import {
   useProjectStore,
   useJobStore,
@@ -135,11 +135,13 @@ describe('useServerTabRouting — Back steps back through the app', () => {
     });
     expect(window.history.length).toBe(before + 1);
 
+    // Back moves the address at once; React Router renders the move as a
+    // transition, and the stores follow when it commits.
     await back();
     await waitFor(() => {
       expect(window.location.pathname).toBe(`/server/${SERVER}/project/p_a/jobs`);
+      expect(useJobStore.getState().selectedJobId).toBeNull();
     });
-    expect(useJobStore.getState().selectedJobId).toBeNull();
 
     // Forward reopens it.
     await act(async () => { window.history.forward(); });
@@ -160,8 +162,8 @@ describe('useServerTabRouting — Back steps back through the app', () => {
     await back();
     await waitFor(() => {
       expect(window.location.pathname).toBe(`/server/${SERVER}/project/p_a/jobs`);
+      expect(useTabStore.getState().layouts.p_a?.selection).toEqual({ kind: 'tab', tab: 'jobs' });
     });
-    expect(useTabStore.getState().layouts.p_a?.selection).toEqual({ kind: 'tab', tab: 'jobs' });
   });
 
   it('Back after switching project returns to the previous project', async () => {
@@ -175,8 +177,8 @@ describe('useServerTabRouting — Back steps back through the app', () => {
     await back();
     await waitFor(() => {
       expect(window.location.pathname).toBe(`/server/${SERVER}/project/p_a/jobs`);
+      expect(useProjectStore.getState().selectedProjectId).toBe('p_a');
     });
-    expect(useProjectStore.getState().selectedProjectId).toBe('p_a');
   });
 
   it('a deep link is canonicalised in place, never leaving an extra Back stop', async () => {

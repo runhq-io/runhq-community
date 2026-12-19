@@ -17,7 +17,7 @@
  * placement: with the chunks that import them, or a shared chunk of their own.
  */
 export const VENDOR_CHUNKS: Record<string, readonly string[]> = {
-  react: ['react', 'react-dom', 'scheduler', 'react-router', 'react-router-dom', '@remix-run/router', 'zustand', 'use-sync-external-store'],
+  react: ['react', 'react-dom', 'scheduler', 'react-router', 'zustand', 'use-sync-external-store'],
   i18n: ['i18next', 'react-i18next', 'i18next-browser-languagedetector'],
   icons: ['lucide-react'],
   xterm: ['@xterm/xterm', '@xterm/addon-fit', '@xterm/addon-search', '@xterm/addon-webgl'],

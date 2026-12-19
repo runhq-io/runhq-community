@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { useConnectionStore } from '@runhq/ui';
 import type { ClaudeAccountsSnapshot } from '@runhq/server-protocol';
 import { ClaudeUsageLimitCard } from './ClaudeUsageLimitCard';

@@ -4,8 +4,6 @@ import path from 'path';
 import { vitestMaxWorkers } from '../scripts/vitest-workers.mjs';
 import { communityOverlay, editionModules, resolveEdition } from './build-config/edition';
 
-// Resolved ONCE: min and max must be equal, and a single binding makes that
-// invariant structural rather than dependent on two calls agreeing.
 const workers = vitestMaxWorkers();
 
 // The edition under test, as vite.config.ts resolves it: unset (or `cloud`) is
@@ -35,11 +33,7 @@ export default defineConfig({
     // Vitest would otherwise default to (cores - 1) workers, which on a 2-core
     // workspace means ONE worker and half the machine idle. See
     // scripts/vitest-workers.mjs for the measurements behind this.
-    // BOTH must be set: vitest resolves minWorkers independently and would
-    // leave it at (cores - 1), which throws a tinypool RangeError whenever the
-    // resolved count is lower (RAM-bound tiers).
     maxWorkers: workers,
-    minWorkers: workers,
     server: {
       deps: {
         // Inline these so vitest processes them through Vite's resolver (where

@@ -12,7 +12,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { cleanup, render, screen, act, fireEvent } from '@testing-library/react';
-import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { MemoryRouter, Routes, Route } from 'react-router';
 import { useServerStore, useConnectionStore, useAppStore, useServerStatusStore } from '@runhq/ui';
 
 vi.mock('react-i18next', () => ({

@@ -37,7 +37,7 @@ export function createSecretsRoutes(deps: RouteDeps): Hono<{ Variables: Variable
     if (permErr) return c.json({ success: false, error: permErr }, 403);
     const body = await c.req.json().catch(() => null);
     const parsed = secretsSchema.safeParse(body);
-    if (!parsed.success) return c.json({ success: false, error: parsed.error.errors.map(e => e.message).join('; ') }, 400);
+    if (!parsed.success) return c.json({ success: false, error: parsed.error.issues.map(e => e.message).join('; ') }, 400);
     try {
       projectSecretsService.replace(c.req.param('projectId'), parsed.data.secrets);
       return c.json({ success: true });
@@ -62,7 +62,7 @@ export function createSecretsRoutes(deps: RouteDeps): Hono<{ Variables: Variable
     if (permErr) return c.json({ success: false, error: permErr }, 403);
     const body = await c.req.json().catch(() => null);
     const parsed = secretsSchema.safeParse(body);
-    if (!parsed.success) return c.json({ success: false, error: parsed.error.errors.map(e => e.message).join('; ') }, 400);
+    if (!parsed.success) return c.json({ success: false, error: parsed.error.issues.map(e => e.message).join('; ') }, 400);
     try {
       serverSecretsService.replace(parsed.data.secrets);
       return c.json({ success: true });

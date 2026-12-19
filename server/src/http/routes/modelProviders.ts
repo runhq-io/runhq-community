@@ -40,15 +40,15 @@ export interface ModelProviderRouteDeps {
 
 const MODES = ['json_schema', 'tool', 'json_mode'] as const;
 
-const capabilitiesSchema = z.object({
+const capabilitiesSchema = z.strictObject({
   toolCalling: z.boolean().nullable().optional(),
   structuredOutput: z.array(z.enum(MODES)).nullable().optional(),
   contextTokens: z.number().int().positive().nullable().optional(),
-}).strict();
+});
 
-const modelSchema = z.object({ id: z.string(), declared: capabilitiesSchema.optional() }).strict();
+const modelSchema = z.strictObject({ id: z.string(), declared: capabilitiesSchema.optional() });
 
-const addSchema = z.object({
+const addSchema = z.strictObject({
   kind: z.enum(['anthropic-key', 'openai-compatible', 'gemini']),
   name: z.string(),
   baseUrl: z.string().nullable().optional(),
@@ -56,29 +56,29 @@ const addSchema = z.object({
   models: z.array(modelSchema).min(1),
   /** Test the first model straight away (default). */
   test: z.boolean().optional(),
-}).strict();
+});
 
-const patchSchema = z.object({
+const patchSchema = z.strictObject({
   name: z.string().optional(),
   baseUrl: z.string().nullable().optional(),
   apiKey: z.string().nullable().optional(),
   models: z.array(modelSchema).min(1).optional(),
   test: z.boolean().optional(),
-}).strict();
+});
 
-const targetSchema = z.object({ providerId: z.string().min(1), model: z.string().min(1) }).strict();
+const targetSchema = z.strictObject({ providerId: z.string().min(1), model: z.string().min(1) });
 
-const rolesSchema = z.object({
+const rolesSchema = z.strictObject({
   default: targetSchema.nullable(),
-  roles: z.object(Object.fromEntries(SERVER_AI_ROLES.map((r) => [r, targetSchema.optional()])) as Record<string, z.ZodOptional<typeof targetSchema>>).strict(),
-}).strict();
+  roles: z.strictObject(Object.fromEntries(SERVER_AI_ROLES.map((r) => [r, targetSchema.optional()])) as Record<string, z.ZodOptional<typeof targetSchema>>),
+});
 
-const testSchema = z.object({ model: z.string().optional() }).strict();
+const testSchema = z.strictObject({ model: z.string().optional() });
 
-const gatewaySchema = z.object({
-  claude: z.object({ baseUrl: z.string(), authToken: z.string().optional(), model: z.string().nullable().optional() }).strict().nullable().optional(),
-  codex: z.object({ baseUrl: z.string(), apiKey: z.string().nullable().optional(), model: z.string() }).strict().nullable().optional(),
-}).strict();
+const gatewaySchema = z.strictObject({
+  claude: z.strictObject({ baseUrl: z.string(), authToken: z.string().optional(), model: z.string().nullable().optional() }).nullable().optional(),
+  codex: z.strictObject({ baseUrl: z.string(), apiKey: z.string().nullable().optional(), model: z.string() }).nullable().optional(),
+});
 
 type Ctx = Context<{ Variables: Variables }>;
 
@@ -96,10 +96,10 @@ export function registerModelProviderRoutes(app: Hono<{ Variables: Variables }>,
     return err ? c.json({ success: false, error: err }, 403) : null;
   };
 
-  const body = async <S extends z.ZodTypeAny>(c: Ctx, schema: S): Promise<{ ok: true; data: z.infer<S> } | { ok: false; res: Response }> => {
+  const body = async <S extends z.ZodType>(c: Ctx, schema: S): Promise<{ ok: true; data: z.infer<S> } | { ok: false; res: Response }> => {
     const parsed = schema.safeParse(await c.req.json().catch(() => null));
     if (parsed.success) return { ok: true, data: parsed.data };
-    return { ok: false, res: c.json({ success: false, error: parsed.error.errors.map((e) => `${e.path.join('.') || 'body'}: ${e.message}`).join('; ') }, 400) };
+    return { ok: false, res: c.json({ success: false, error: parsed.error.issues.map((e) => `${e.path.join('.') || 'body'}: ${e.message}`).join('; ') }, 400) };
   };
 
   /** A config refusal as its own status; anything else is the server's fault and propagates. */

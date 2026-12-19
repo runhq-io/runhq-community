@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Routes, Route, useLocation, useParams } from 'react-router-dom';
+import { MemoryRouter, Routes, Route, useLocation, useParams } from 'react-router';
 
 // The section pages pull in heavy stores/canvas; this test only covers the
 // hub shell (URL → section page, height variants).

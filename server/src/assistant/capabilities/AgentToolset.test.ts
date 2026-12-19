@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { ASSISTANT_CLIENT_TOOLS, ASSISTANT_UNATTENDED_TOOL_NAMES, READ_TOOL, UNATTENDED_TOOL_REFUSAL } from '@runhq/server-protocol';
 import type { ServerTool } from '../modules/types.js';
 import { fromClientTool, fromServerTool } from './adapters.js';

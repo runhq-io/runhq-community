@@ -21,7 +21,7 @@
  * lets the click through to land here.
  */
 import { useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { useProjectStore } from '@runhq/ui';
 import { pushRecentServer } from '@/lib/recentServers';
 import type { ServerHomeNav } from '@/pages/useServerHomeNav';

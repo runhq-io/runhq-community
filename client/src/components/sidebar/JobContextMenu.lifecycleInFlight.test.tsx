@@ -8,7 +8,7 @@
  * several finished jobs meant waiting out each teardown in turn. And the job
  * being ended looked untouched the whole time.
  */
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
 import React from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { act } from 'react-dom/test-utils';
@@ -46,8 +46,8 @@ describe('a job lifecycle request in flight', () => {
   let root: Root;
   let answerClose: (v: unknown) => void;
   let answerDelete: (v: unknown) => void;
-  let close: ReturnType<typeof vi.fn<unknown[], Promise<unknown>>>;
-  let del: ReturnType<typeof vi.fn<unknown[], Promise<unknown>>>;
+  let close: Mock<(...args: unknown[]) => Promise<unknown>>;
+  let del: Mock<(...args: unknown[]) => Promise<unknown>>;
 
   const alpha = makeJob({ id: 'job-a', name: 'Alpha Job', sortOrder: 0 } as Partial<Job>);
   const beta = makeJob({ id: 'job-b', name: 'Beta Job', sortOrder: 1 } as Partial<Job>);

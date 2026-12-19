@@ -17,6 +17,8 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { Hono } from 'hono';
 import { FileService } from '../../services/FileService.js';
 import { createAgentFileRoutes } from './agent-files.js';
@@ -24,6 +26,36 @@ import type { RouteDeps, Variables } from './deps.js';
 
 /** The name from the bug report: an .xlsx whose stem is Korean. */
 const KOREAN = 'DB읽기전용_전환대상_조사결과.xlsx';
+
+/**
+ * Every entry of a zip, read through its central directory (sizes live there: the archive is streamed, so local
+ * headers defer them to data descriptors). Stored and deflated entries, each checked against its CRC; names decoded
+ * as UTF-8.
+ */
+function unzip(zip: Buffer): Map<string, Buffer> {
+  const eocd = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  const count = zip.readUInt16LE(eocd + 10);
+  let at = zip.readUInt32LE(eocd + 16);
+  const entries = new Map<string, Buffer>();
+  for (let i = 0; i < count; i++) {
+    expect(zip.readUInt32LE(at)).toBe(0x02014b50);
+    const method = zip.readUInt16LE(at + 10);
+    const crc = zip.readUInt32LE(at + 16);
+    const compressedSize = zip.readUInt32LE(at + 20);
+    const nameLength = zip.readUInt16LE(at + 28);
+    const extraLength = zip.readUInt16LE(at + 30);
+    const commentLength = zip.readUInt16LE(at + 32);
+    const localHeader = zip.readUInt32LE(at + 42);
+    const name = zip.subarray(at + 46, at + 46 + nameLength).toString('utf-8');
+    const dataStart = localHeader + 30 + zip.readUInt16LE(localHeader + 26) + zip.readUInt16LE(localHeader + 28);
+    const data = zip.subarray(dataStart, dataStart + compressedSize);
+    const bytes = method === 8 ? zlib.inflateRawSync(data) : Buffer.from(data);
+    expect(zlib.crc32(bytes), name).toBe(crc);
+    entries.set(name, bytes);
+    at += 46 + nameLength + extraLength + commentLength;
+  }
+  return entries;
+}
 
 describe('file downloads with a non-ASCII filename', () => {
   let dir: string;
@@ -139,6 +171,46 @@ describe('file downloads with a non-ASCII filename', () => {
       // The central directory holds the entry name as UTF-8 bytes (with the
       // "language encoding" flag set), so the name survives unzipping.
       expect(zip.includes(Buffer.from(KOREAN, 'utf-8'))).toBe(true);
+    });
+
+    it('unzips to the same names and bytes, empty and compressible files included', async () => {
+      const folder = path.join(dir, 'docs');
+      fs.mkdirSync(path.join(folder, 'sub'), { recursive: true });
+      const files: Record<string, Buffer> = {
+        'docs/a.txt': Buffer.from('alpha\n'.repeat(5000)),
+        'docs/sub/random.bin': crypto.randomBytes(200_000),
+        'docs/empty': Buffer.alloc(0),
+        [`docs/${KOREAN}`]: Buffer.from('sheet-bytes'),
+      };
+      for (const [name, bytes] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), bytes);
+
+      const res = await app.request('/files/download-zip', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ paths: [folder] }),
+      });
+
+      expect(res.status).toBe(200);
+      expect(unzip(Buffer.from(await res.arrayBuffer()))).toEqual(new Map(Object.entries(files)));
+    });
+
+    it('closes the open file when the client cancels a zip download', async () => {
+      const file = path.join(dir, 'cancelled.bin');
+      fs.writeFileSync(file, '');
+      fs.truncateSync(file, 64 * 1024 * 1024);
+      const before = fs.readdirSync('/proc/self/fd').length;
+
+      const res = await app.request('/files/download-zip', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ paths: [file] }),
+      });
+      const reader = res.body!.getReader();
+      await reader.read();
+      await reader.cancel();
+      await new Promise((r) => setTimeout(r, 50));
+
+      expect(fs.readdirSync('/proc/self/fd').length).toBeLessThanOrEqual(before);
     });
   });
 

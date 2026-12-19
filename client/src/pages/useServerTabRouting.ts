@@ -17,7 +17,7 @@
  * effects, reusing the caller's `urlSyncRef` guard to avoid URL↔store loops.
  */
 import { useEffect, useRef, type MutableRefObject } from 'react';
-import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import { useLocation, useNavigate, useNavigationType } from 'react-router';
 import {
   useTabStore,
   useProjectStore,

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router';
 import type { Job, Project } from '@runhq/server-protocol';
 import { useJobStore, useProjectStore } from '@runhq/ui';
 import { ServerProjectsSection } from './ServerProjectsSection';

@@ -15,13 +15,13 @@ const TEMPLATE_REF_RE = /\{\{[^}]+\}\}/;
  * at run time from ctx/secrets. When the string contains NO placeholder it must
  * be a valid absolute URL; when it does, we accept it as-is — a templated string
  * cannot be statically validated, and the http executor resolves it and runs the
- * result through the SSRF guard at run time. Without this, `z.string().url()`
+ * result through the SSRF guard at run time. Without this, `z.url()`
  * rejected every secret-templated endpoint, pushing design agents off the http
  * node onto fragile terminal `curl`.
  */
 const templatedUrlSchema = z.string().min(1).refine(
-  s => TEMPLATE_REF_RE.test(s) || z.string().url().safeParse(s).success,
-  { message: 'must be a valid URL or contain a {{...}} template reference' },
+  s => TEMPLATE_REF_RE.test(s) || z.url().safeParse(s).success,
+  { error: 'must be a valid URL or contain a {{...}} template reference' },
 );
 
 export const positionSchema = z.object({ x: z.number(), y: z.number() });
@@ -100,7 +100,7 @@ export const workflowDefinitionSchema = z.object({
 }).superRefine((def, ctx) => {
   const ids = new Set(def.nodes.map(n => n.id));
   for (const e of def.edges) {
-    if (!ids.has(e.source)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `edge source ${e.source} missing node` });
-    if (!ids.has(e.target)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `edge target ${e.target} missing node` });
+    if (!ids.has(e.source)) ctx.addIssue({ code: 'custom', message: `edge source ${e.source} missing node` });
+    if (!ids.has(e.target)) ctx.addIssue({ code: 'custom', message: `edge target ${e.target} missing node` });
   }
 });

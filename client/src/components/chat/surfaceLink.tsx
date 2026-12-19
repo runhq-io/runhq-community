@@ -18,7 +18,7 @@
  * nothing to offer.
  */
 import React, { useCallback } from 'react';
-import { useInRouterContext, useNavigate } from 'react-router-dom';
+import { useInRouterContext, useNavigate } from 'react-router';
 import type { AssistantSurface } from '@runhq/server-protocol';
 import { useConnectionStore } from '@runhq/ui';
 import { resolveAssistantNavigation } from './assistant/assistantNavigation';

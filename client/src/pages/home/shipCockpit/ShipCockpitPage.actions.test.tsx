@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { GithubApiError } from '@/api/githubApi';
 import type { ShipAudit, ShipOverview, ShipProject, ShipTicket } from '@/lib/shipOverview';
 

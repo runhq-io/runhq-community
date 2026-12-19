@@ -19,7 +19,7 @@
  * not feel different from the control it replaced.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { ChevronDown, ChevronUp, LogOut, Settings, Sparkles, UserPlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '@runhq/ui';

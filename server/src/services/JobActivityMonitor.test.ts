@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import { JobActivityMonitor, type CoderChatActivity, type JobActivityMonitorDeps, type StallContext } from './JobActivityMonitor.js';
 import { assessStall } from './StallAssessor.js';
 import { postAgentChatStatusLine } from './agentChatStatusLine.js';
@@ -1760,7 +1760,7 @@ describe('JobActivityMonitor', () => {
     // spends six minutes rewriting files announces itself once, before any of
     // that work exists. Anything derived from what the session PRODUCES has to
     // be re-asked while the round runs.
-    const trackedMonitor = (onWorkingObservation: ReturnType<typeof vi.fn>) => {
+    const trackedMonitor = (onWorkingObservation: Mock<NonNullable<JobActivityMonitorDeps['onWorkingObservation']>>) => {
       deps = createMockDeps({ onWorkingObservation, onStatusChange: vi.fn() });
       const m = new JobActivityMonitor(deps);
       m.track('job-1', 'channel-1');

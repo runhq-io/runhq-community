@@ -8,7 +8,7 @@
 import { StrictMode } from 'react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { useAuthStore, useJobStore, useProjectStore } from '@runhq/ui';
 import { TodoView } from './TodoView';
 import { useTodoStore } from '../stores/todoStore';

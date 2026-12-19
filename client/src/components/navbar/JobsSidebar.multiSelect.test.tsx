@@ -8,7 +8,7 @@
  * they're not, then just don't do anything."
  */
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { Job, RepoPullRequest, Todo } from '@runhq/server-protocol';
 import { branchKey, resetTodoCommentCounts, useBranchStatusStore, usePrMergeStore, useAuthStore, useChannelStore, useConnectionStore, useJobNoticeStore, useJobStore, useTodoStore, usePresenceStore } from '@runhq/ui';
 import { JobsSidebar } from './JobsSidebar';
@@ -25,7 +25,7 @@ const job = (id: string, over: Partial<Job> = {}): Job => ({
 
 let setArchived: ReturnType<typeof vi.fn>;
 let serverDelete: ReturnType<typeof vi.fn>;
-let onSelectJob: ReturnType<typeof vi.fn>;
+let onSelectJob: Mock<(jobId: string) => void>;
 
 const row = (id: string) => screen.getByText(`Job ${id}`).closest('a')!;
 const selectedRows = () => Array.from(document.querySelectorAll('a[data-multiselected="true"]')).map((a) => a.querySelector('.truncate')?.textContent);

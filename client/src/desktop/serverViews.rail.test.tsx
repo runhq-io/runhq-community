@@ -8,7 +8,7 @@
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { BrowserRouter } from 'react-router-dom';
+import { BrowserRouter } from 'react-router';
 import { ServerRail } from '@/components/shell/ServerRail';
 import { useRailServerSelect } from '@/components/shell/useRailServerSelect';
 import { usePendingServerView } from './serverViews';

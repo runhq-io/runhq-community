@@ -11,7 +11,7 @@ beforeEach(installFakeSpeechRecognition);
 afterEach(uninstallFakeSpeechRecognition);
 
 function mount() {
-  const onTranscript = vi.fn<[DictationTranscript], void>();
+  const onTranscript = vi.fn<(transcript: DictationTranscript) => void>();
   const hook = renderHook(() => useDictation({ onTranscript }));
   return { ...hook, onTranscript };
 }

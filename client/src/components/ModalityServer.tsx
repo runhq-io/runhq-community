@@ -29,7 +29,7 @@ import { useChannelStore } from '@runhq/ui';
 import { useJobStore } from '@runhq/ui';
 import { useProjectStore } from '@runhq/ui';
 import { useAppStore } from '@runhq/ui';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { buildServerSettingsAnchorPath, SERVER_SETTINGS_ANCHORS } from '../pages/serverPath';
 import { CODER_SWITCH_STARTS_FROM } from '@runhq/server-protocol';
 import { SwitchCoderModal } from './SwitchCoderModal';

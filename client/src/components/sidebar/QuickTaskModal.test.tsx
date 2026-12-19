@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
 import React from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { act } from 'react-dom/test-utils';
@@ -365,7 +365,7 @@ describe('QuickTaskModal — opened pre-filled (a seed)', () => {
   });
 
   describe('Deploy until it works', () => {
-    const withLoop = (arm: ReturnType<typeof vi.fn>, unavailable: string | null = null) => ({
+    const withLoop = (arm: Mock<(todoId: string) => Promise<void>>, unavailable: string | null = null) => ({
       ...seed(),
       deployLoop: { environmentName: 'staging', unavailable, brief: 'HOW IT SHIPS', arm },
     });

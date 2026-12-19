@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { Navigate, useParams, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Navigate, useParams, useNavigate, useLocation, useSearchParams } from 'react-router';
 import { Trans, useTranslation } from 'react-i18next';
 import { BanModal } from '../components/BanModal';
 import { MachineOpBusyHint } from './serverSettings/MachineOpBusyHint';

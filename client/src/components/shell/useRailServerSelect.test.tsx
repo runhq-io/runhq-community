@@ -10,7 +10,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/react';
-import { BrowserRouter } from 'react-router-dom';
+import { BrowserRouter } from 'react-router';
 import { useProjectStore, useJobStore, useTabStore, useAgentEntityStore, useConnectionStore } from '@runhq/ui';
 import { useServerTabRouting } from '@/pages/useServerTabRouting';
 import { useServerHomeNav } from '@/pages/useServerHomeNav';

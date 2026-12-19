@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router';
 import type { AgentEntity } from '@runhq/server-protocol';
 import { AgentTabs, type AgentTabId } from './AgentTabs';
 import { AgentGraphTab } from './AgentGraphTab';

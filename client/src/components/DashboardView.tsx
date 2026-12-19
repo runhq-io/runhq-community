@@ -30,7 +30,7 @@
  * its own.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import type { Project, Todo, Job, AgentStatus, MemberActivityBucket } from '@runhq/server-protocol';
 import {
   Folder,

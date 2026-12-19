@@ -55,7 +55,7 @@ export function isLoopbackRequest(c: Context): boolean {
 }
 
 const callBodySchema = z.object({
-  input: z.record(z.unknown()).optional(),
+  input: z.record(z.string(), z.unknown()).optional(),
 });
 
 export interface InternalAssistantTurnRouteOptions {
@@ -78,21 +78,21 @@ export function registerInternalAssistantTurnRoute(app: Hono<any>, registry: Tur
   const isLoopback = opts.isLoopback ?? isLoopbackRequest;
 
   /** 403 off-machine, then 401 unless the header names a live turn. */
-  function authorize(c: Context): EngineTurn {
+  function authorize(c: Context, turnId: string): EngineTurn {
     if (!isLoopback(c)) throw new HTTPException(403, { message: 'loopback only' });
     const token = c.req.header(ASSISTANT_TURN_HEADER);
-    const turn = token ? registry.get(c.req.param('turnId'), token) : null;
+    const turn = token ? registry.get(turnId, token) : null;
     if (!turn) throw new HTTPException(401, { message: 'unknown turn' });
     return turn;
   }
 
   app.get('/api/internal/assistant-turns/:turnId/tools', (c) => {
-    const turn = authorize(c);
+    const turn = authorize(c, c.req.param('turnId'));
     return c.json({ tools: turn.tools.map(toMcpTool) });
   });
 
   app.post('/api/internal/assistant-turns/:turnId/tools/:name', async (c) => {
-    const turn = authorize(c);
+    const turn = authorize(c, c.req.param('turnId'));
     let parsed: ReturnType<typeof callBodySchema.safeParse>;
     try {
       parsed = callBodySchema.safeParse(await c.req.json());

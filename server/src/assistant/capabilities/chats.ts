@@ -6,7 +6,7 @@
  * coder working a visitor's ticket, named after the visitor's title) keeps
  * its name and its messages away from the turn, as `read_job_chat` does.
  */
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { renderMentionsAsText, type Channel, type ChatChannelMessage } from '@runhq/server-protocol';
 import { describeUploadMarkers } from '../chatUploads.js';
 import { defineCapability } from './defineCapability.js';

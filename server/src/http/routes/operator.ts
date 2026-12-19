@@ -235,7 +235,7 @@ export function createOperatorRoutes(deps: OperatorRoutesDeps): Hono<{ Variables
     const parsed = answerQuestionBodySchema.safeParse(body);
     if (!parsed.success) {
       return c.json(
-        { success: false, error: 'invalid body', details: parsed.error.flatten() },
+        { success: false, error: 'invalid body', details: z.flattenError(parsed.error) },
         400,
       );
     }
@@ -309,7 +309,7 @@ export function createOperatorRoutes(deps: OperatorRoutesDeps): Hono<{ Variables
     const parsed = editSummaryBodySchema.safeParse(body);
     if (!parsed.success) {
       return c.json(
-        { success: false, error: 'invalid body', details: parsed.error.flatten() },
+        { success: false, error: 'invalid body', details: z.flattenError(parsed.error) },
         400,
       );
     }

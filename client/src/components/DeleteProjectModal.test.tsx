@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { DeleteProjectModal } from './DeleteProjectModal';
 
@@ -24,8 +24,8 @@ vi.mock('react-i18next', () => ({
   ),
 }));
 
-let onConfirm: ReturnType<typeof vi.fn>;
-let onCancel: ReturnType<typeof vi.fn>;
+let onConfirm: Mock<(confirmedName: string) => Promise<void>>;
+let onCancel: Mock<() => void>;
 
 function renderModal(projectName = 'Alpha') {
   return render(

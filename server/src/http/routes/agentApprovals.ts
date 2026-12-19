@@ -36,7 +36,7 @@ export interface AgentApprovalRouteDeps {
   jobs: { get(jobId: string): { channelId?: string | null } | null | undefined };
 }
 
-const answerSchema = z.object({ decision: z.enum(['allow', 'allowAlways', 'deny']) }).strict();
+const answerSchema = z.strictObject({ decision: z.enum(['allow', 'allowAlways', 'deny']) });
 
 type Ctx = Context<{ Variables: Variables }>;
 

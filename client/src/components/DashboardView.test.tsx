@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import type { Project } from '@runhq/server-protocol';
 import type { Channel, Job, Todo } from '@runhq/server-protocol';
 import {
@@ -24,7 +24,7 @@ import type { ServerDashboard, ServerDashboardBusiness } from '@/api/serverDashb
 
 // The performance layer (traffic + revenue per project) comes from the cloud
 // BE; stub the module and answer per test.
-const fetchServerDashboard = vi.fn<[string], Promise<ServerDashboard>>();
+const fetchServerDashboard = vi.fn<(serverId: string) => Promise<ServerDashboard>>();
 vi.mock('@/api/serverDashboardApi', () => ({
   fetchServerDashboard: (serverId: string) => fetchServerDashboard(serverId),
 }));

@@ -13,7 +13,7 @@
 import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { act, cleanup, render, screen, fireEvent, within } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router';
 import type { Project } from '@runhq/server-protocol';
 
 // i18n: return the key so labels are stable & assertable.

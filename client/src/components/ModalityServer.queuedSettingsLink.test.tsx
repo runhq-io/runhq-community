@@ -16,7 +16,7 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router';
 import { useAppStore, useConnectionStore, useInstanceStore, useJobStore, useServerStatusStore } from '@runhq/ui';
 import type { Job } from '@runhq/ui';
 import { buildServerSettingsAnchorPath, SERVER_SETTINGS_ANCHORS } from '../pages/serverPath';

@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router';
 import { useProjectStore, useJobStore, useChannelStore, useConnectionStore, useTabStore } from '@runhq/ui';
 import { useTodoStore } from '../../stores/todoStore';
 import { TabContent } from './TabContent';

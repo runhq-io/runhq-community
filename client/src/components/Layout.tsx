@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { useAgentStore, protectAgentReorder } from '@runhq/ui';
 import { useChannelStore, useSelectedChannelId, usePreviousChannelId } from '@runhq/ui';
 import { orderProjects } from '@runhq/ui';

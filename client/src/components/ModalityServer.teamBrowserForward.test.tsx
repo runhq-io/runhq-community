@@ -9,7 +9,7 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, cleanup, act } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import type { Job, JobBrowser } from '@runhq/server-protocol';
 import { useAuthStore, useInstanceStore, useJobStore } from '@runhq/ui';
 

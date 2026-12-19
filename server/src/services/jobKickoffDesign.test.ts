@@ -30,7 +30,7 @@
  * NEVER call `sendChatMessage` — proving the test exercises the real gap and
  * that built pipelines still run on creation.
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
 
 const { startAgentRun } = vi.hoisted(() => ({ startAgentRun: vi.fn() }));
 vi.mock('../agent/AgentRun.js', () => ({ startAgentRun }));
@@ -38,6 +38,7 @@ vi.mock('../agent/AgentRun.js', () => ({ startAgentRun }));
 import { initDb, closeDb, getDb } from '../db/index.js';
 import { ids } from '@runhq/server-shared';
 import { WorkflowService } from '../workflow/service.js';
+import type { TriggerRouter } from '../workflow/triggerRouter.js';
 import { JobService } from './JobService.js';
 import { ChatChannelService } from './ChatChannelService.js';
 import { ChannelService } from './ChannelService.js';
@@ -62,7 +63,7 @@ let acs: AgentConversationService;
 
 /** Real trigger-router stand-in: real object, methods spied so we can assert
  *  which one fired. Not the thing under test (kickoff decision is). */
-let triggerRouter: { fireJobStarted: ReturnType<typeof vi.fn>; fireManual: ReturnType<typeof vi.fn> };
+let triggerRouter: { fireJobStarted: Mock<TriggerRouter['fireJobStarted']>; fireManual: Mock<TriggerRouter['fireManual']> };
 
 const BUILT_DEF: WorkflowDefinition = {
   nodes: [
@@ -160,7 +161,7 @@ async function runKickoff(agentId: string, channelId: string, jobId: string, obj
   });
   if (!kickoff.routedToDesign) {
     // Existing behavior: built pipelines fire the job-started trigger.
-    await triggerRouter.fireJobStarted({ jobId, agentId });
+    await triggerRouter.fireJobStarted({ jobId, agentId, actingUserId: null });
   }
   return { kickoff, sendSpy };
 }
@@ -279,7 +280,7 @@ describe('job kickoff → design loop for unbuilt-seed agents (real path, no moc
       eventBus,
     });
     if (!kickoff.routedToDesign) {
-      await triggerRouter.fireJobStarted({ jobId, agentId: agentA });
+      await triggerRouter.fireJobStarted({ jobId, agentId: agentA, actingUserId: null });
     }
 
     expect(kickoff.routedToDesign).toBe(false);

@@ -10,7 +10,7 @@
  * lives in the backend (be repo). This causes 400/404 errors locally.
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
 
 // ---------------------------------------------------------------------------
 // Extract the changeTier logic into a testable function (mirrors serverApi.ts)
@@ -48,17 +48,18 @@ function createChangeTierFn(deps: {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-function mockFetch(status: number, body: any, ok?: boolean): typeof fetch {
-  return vi.fn().mockResolvedValue({
+function mockFetch(status: number, body: any, ok?: boolean): Mock<typeof fetch> {
+  // The part of a Response that changeTier reads.
+  return vi.fn<typeof fetch>().mockResolvedValue({
     ok: ok ?? (status >= 200 && status < 300),
     status,
     json: () => Promise.resolve(body),
     text: () => Promise.resolve(typeof body === 'string' ? body : JSON.stringify(body)),
-  });
+  } as Response);
 }
 
-function mockFetchNetworkError(message: string): typeof fetch {
-  return vi.fn().mockRejectedValue(new Error(message));
+function mockFetchNetworkError(message: string): Mock<typeof fetch> {
+  return vi.fn<typeof fetch>().mockRejectedValue(new Error(message));
 }
 
 // ---------------------------------------------------------------------------
@@ -70,10 +71,10 @@ describe('cloud.changeTier', () => {
   const TOKEN = 'test-token-abc';
 
   let changeTier: ReturnType<typeof createChangeTierFn>;
-  let fetchFn: ReturnType<typeof vi.fn>;
+  let fetchFn: Mock<typeof fetch>;
 
   beforeEach(() => {
-    fetchFn = vi.fn();
+    fetchFn = vi.fn<typeof fetch>();
   });
 
   afterEach(() => {

@@ -5,7 +5,7 @@
  */
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router';
 import type { Job, Todo } from '@runhq/server-protocol';
 import { useChannelStore, useConnectionStore, useJobStore, useTodoStore } from '@runhq/ui';
 import { JobsToolPane } from './JobsToolPane';

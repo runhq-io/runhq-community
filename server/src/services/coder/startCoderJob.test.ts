@@ -11,9 +11,9 @@ import type { Todo } from '@runhq/server-protocol';
 vi.mock('../../workflow/channelBackfill.js', () => ({ createWorkflowChannel: vi.fn() }));
 vi.mock('../../workflow/jobKickoff.js', () => ({ routeJobKickoff: vi.fn(async () => ({ routedToDesign: false })) }));
 vi.mock('../TaskExecutionContextService.js', () => ({
-  TaskExecutionContextService: vi.fn().mockImplementation(() => ({
+  TaskExecutionContextService: vi.fn().mockImplementation(function () { return {
     buildTaskExecutionPrompt: vi.fn(async (todo: Todo) => `# Task: ${todo.title}`),
-  })),
+  }; }),
 }));
 
 import { routeJobKickoff } from '../../workflow/jobKickoff.js';

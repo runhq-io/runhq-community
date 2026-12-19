@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, waitFor, act, cleanup, fireEvent } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation, useNavigate, type NavigateFunction } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate, type NavigateFunction } from 'react-router';
 import type { Project, DeployRecord } from '@runhq/server-protocol';
 import { LinkedDeployView } from './DeployView';
 import { installViewportMatchMedia, type ViewportMatchMedia } from '@/test/viewportMatchMedia';

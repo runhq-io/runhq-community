@@ -1,9 +1,9 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
 import { EventEmitter } from 'node:events';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { ClaudeCodeSessionManager, type ClaudeChild } from '../ClaudeCodeSessionManager.js';
+import { ClaudeCodeSessionManager, type ClaudeChild, type ClaudeSpawnFn } from '../ClaudeCodeSessionManager.js';
 import { ClaudeSessionCatalog } from './ClaudeSessionCatalog.js';
 import { ClaudeConversationStore } from './claudeConversationStore.js';
 import { transcriptPath } from './transcriptPaths.js';
@@ -50,7 +50,7 @@ let linkedWorktree: string;
 let children: SilentChild[];
 let manager: ClaudeCodeSessionManager;
 let service: JobClaudeSessionService;
-let spawnFn: ReturnType<typeof vi.fn>;
+let spawnFn: Mock<ClaudeSpawnFn>;
 
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'runhq-job-claude-'));
@@ -148,7 +148,7 @@ describe('JobClaudeSessionService — one worktree, two names', () => {
     expect(instanceId).toBeTruthy();
     // History was found ⇒ `--resume <id>`, not a fresh `--session-id` that
     // would collide with the existing conversation.
-    const args = spawnFn.mock.calls[0][1] as string[];
+    const args = spawnFn.mock.calls[0][1];
     expect(args).toContain('--resume');
     expect(args[args.indexOf('--resume') + 1]).toBe(claudeSessionId);
     expect(manager.getReplay(instanceId!)?.events.some((e) => e.type === 'runhq:history')).toBe(true);
@@ -176,7 +176,7 @@ describe('JobClaudeSessionService — one worktree, two names', () => {
     });
 
     expect(instanceId).toBeTruthy();
-    const args = spawnFn.mock.calls[0][1] as string[];
+    const args = spawnFn.mock.calls[0][1];
     expect(args).toContain('--resume');
     expect(args[args.indexOf('--resume') + 1]).toBe(claudeSessionId);
     expect(args).not.toContain('--session-id');
@@ -204,7 +204,7 @@ describe('JobClaudeSessionService — one worktree, two names', () => {
       content: 'sync main',
     });
 
-    const args = spawnFn.mock.calls[0][1] as string[];
+    const args = spawnFn.mock.calls[0][1];
     expect(args).toContain('--resume');
     const history = manager.getReplay(instanceId!)?.events.find((e) => e.type === 'runhq:history') as { trimmed?: boolean } | undefined;
     expect(history).toBeDefined();
@@ -268,7 +268,7 @@ describe('JobClaudeSessionService — the mode a relaunched coder runs in', () =
   const relaunch = () =>
     service.resumeAndDeliver({ jobId: JOB_ID, agentId: AGENT_ID, terminalId: 'terminal-1', spec: spec(linkedWorktree), content: 'go on' });
   const modeArg = () => {
-    const args = spawnFn.mock.calls.at(-1)![1] as string[];
+    const args = spawnFn.mock.calls.at(-1)![1];
     return args[args.indexOf('--permission-mode') + 1];
   };
 
@@ -332,7 +332,7 @@ describe('JobClaudeSessionService — a confined job', () => {
 
     expect(result.submitted).toBe(true);
     expect(spawnFn).toHaveBeenCalledTimes(1);
-    const [command, args] = spawnFn.mock.calls[0] as [string, string[]];
+    const [command, args] = spawnFn.mock.calls[0];
     expect(command).toBe('bwrap');
     expect(args.slice(args.indexOf('--') + 1, args.indexOf('--') + 2)).toEqual(['claude']);
     expect(wraps[0].args).toContain('--session-id');
@@ -372,7 +372,7 @@ describe("JobClaudeSessionService.open — a pane opening the job's chat", () =>
   // for an approval the chat cannot give, and each one was refused.
   const open = (terminalId = 'terminal-1') =>
     service.open({ jobId: JOB_ID, agentId: AGENT_ID, terminalId, spec: spec(linkedWorktree) });
-  const lastArgs = () => spawnFn.mock.calls.at(-1)![1] as string[];
+  const lastArgs = () => spawnFn.mock.calls.at(-1)![1];
 
   it("starts the job's own conversation, under its derived id and in the job's mode, and sends nothing", async () => {
     const opened = await open();

@@ -21,7 +21,7 @@ const ARCHIVED = 'agent_archived';
 const OTHER_JOB = 'agent_other_job';
 const job = { channelId: ARCHIVED, agentId: 'ae_coder' };
 const agent = { name: 'claude coder' };
-let get: Mock<[id: string], Promise<Channel | null>>;
+let get: Mock<(id: string) => Promise<Channel | null>>;
 
 const snapshot = (...channels: Channel[]) =>
   useChannelStore.setState({ channels: new Map(channels.map((c) => [c.id, c])) } as never);

@@ -9,7 +9,7 @@
  * holds the two lists apart.
  */
 import type React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { ServerPage, Settings } from '@/pages/lazyPages';
 import { LocalInviteAcceptPage, LocalLoginPage, OwnerSetupPage } from './LocalAuthPages';
 import { LocalProtectedRoute } from './LocalProtectedRoute';

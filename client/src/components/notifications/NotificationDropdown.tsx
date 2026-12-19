@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { useAnchoredPopover } from '@/hooks/useAnchoredPopover';
 import { useNotificationsStore } from '@runhq/ui';
 import { NotificationRow } from './NotificationRow';

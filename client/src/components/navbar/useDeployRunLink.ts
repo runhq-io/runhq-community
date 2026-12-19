@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router';
 import { TOOLS } from '@runhq/ui';
 import { DEPLOY_RUN_PARAM } from '@/pages/serverPath';
 

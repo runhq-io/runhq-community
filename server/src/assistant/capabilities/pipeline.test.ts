@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { UNATTENDED_TOOL_REFUSAL } from '@runhq/server-protocol';
 import type { ToolContext } from '../modules/types.js';
 import { defineCapability } from './defineCapability.js';

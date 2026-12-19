@@ -17,7 +17,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
 import { render, screen, cleanup, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import type { Job, Todo, ProjectGithubLink } from '@runhq/server-protocol';
 import { useConnectionStore, useAuthStore } from '@runhq/ui';
 

@@ -10,12 +10,19 @@ vi.mock('../platform', () => ({
 import { useAuthStore } from '../stores/authStore';
 import { authedFetch, AuthRefreshUnavailableError } from './authedFetch';
 
+// The store as created, with its real actions. Each test spies on the CURRENT
+// state object's actions, and any setState after that copies the spy into the
+// next state object, out of reach of vi.restoreAllMocks(). Replacing the whole
+// state from this snapshot gives every test the real actions again.
+const pristine = useAuthStore.getState();
+
 beforeEach(() => {
   useAuthStore.setState({
+    ...pristine,
     user: null, token: 'access-1', refreshToken: 'refresh-1', accessTokenExpiresAt: Date.now() + 60000,
     isAuthenticated: true, isLoading: false, connectionError: false,
     mfaEnforcement: { status: 'ok' }, signupInviteRequired: false,
-  });
+  }, true);
 });
 
 afterEach(() => vi.restoreAllMocks());

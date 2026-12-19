@@ -16,7 +16,7 @@
  * the job, which releases the claim, and the bar is back over the list.
  */
 import { useCallback, useEffect, useRef } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router';
 import type { Job } from '@runhq/server-protocol';
 import { useConnectionStore, useJobStore } from '@runhq/ui';
 import { useIsMobile } from '@/hooks/useIsMobile';

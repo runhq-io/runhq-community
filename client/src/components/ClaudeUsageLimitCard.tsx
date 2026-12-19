@@ -10,7 +10,7 @@
  * by itself once the account has room; "Retry now" sends it at once.
  */
 import React, { useState } from 'react';
-import { useInRouterContext, useNavigate } from 'react-router-dom';
+import { useInRouterContext, useNavigate } from 'react-router';
 import { ArrowRightLeft, Gauge, Loader2, Plus, RotateCw } from 'lucide-react';
 import type { ClaudeUsageLimitHit } from '@runhq/server-protocol';
 import { serverBridge, timeUntil, useAppStore, useClaudeAccounts, useConnectionStore, usageLimitAdvice, type PoolView } from '@runhq/ui';

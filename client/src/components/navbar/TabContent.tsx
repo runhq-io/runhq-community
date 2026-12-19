@@ -24,7 +24,7 @@
  */
 import { useMarkShownNotificationsRead } from '../notifications/useMarkShownNotificationsRead';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { useShallow } from 'zustand/react/shallow';
 import type { Channel } from '@runhq/server-protocol';
 import {

@@ -7,7 +7,7 @@
  */
 import React, { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useAuthStore } from '@runhq/ui';
 import {
   acceptLocalInvite,

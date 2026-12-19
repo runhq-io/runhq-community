@@ -10,7 +10,7 @@
  * branch selected) — the "View commits on <branch>" rows.
  */
 import { useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { useConnectionStore, useTabStore } from '@runhq/ui';
 import { buildBranchCommitsPath, buildPullRequestPath } from './serverPath';
 

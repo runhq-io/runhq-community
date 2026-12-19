@@ -19,7 +19,7 @@ describe('packageOf', () => {
 describe('vendorChunk', () => {
   it('groups the libraries that load together', () => {
     expect(vendorChunk(`${PNPM}/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/index.js`)).toBe('vendor-react');
-    expect(vendorChunk(`${PNPM}/react-router@6.30.0_react@18.3.1/node_modules/react-router/dist/index.js`)).toBe('vendor-react');
+    expect(vendorChunk(`${PNPM}/react-router@7.18.8_react-dom@18.3.1_react@18.3.1/node_modules/react-router/dist/index.js`)).toBe('vendor-react');
     expect(vendorChunk(`${PNPM}/@xterm+addon-webgl@0.18.0/node_modules/@xterm/addon-webgl/lib/addon-webgl.js`)).toBe('vendor-xterm');
     expect(vendorChunk(`${PNPM}/@xyflow+react@12.10.2/node_modules/@xyflow/react/dist/esm/index.js`)).toBe('vendor-flow');
   });

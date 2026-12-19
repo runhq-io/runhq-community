@@ -18,7 +18,7 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import type { Channel } from '@runhq/server-protocol';
 import { useChannelStore, useTodoStore } from '@runhq/ui';
 import { TodoView } from './TodoView';

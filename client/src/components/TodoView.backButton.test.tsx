@@ -7,7 +7,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { act, fireEvent, render } from '@testing-library/react';
 import { useEffect, useState } from 'react';
-import { MemoryRouter, useNavigate, type NavigateFunction } from 'react-router-dom';
+import { MemoryRouter, useNavigate, type NavigateFunction } from 'react-router';
 import type { Channel } from '@runhq/server-protocol';
 import { useChannelStore, useConnectionStore, useTodoStore } from '@runhq/ui';
 import { PaneVisibleContext } from './navbar/paneVisibility';

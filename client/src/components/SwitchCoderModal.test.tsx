@@ -10,9 +10,9 @@
  * ClaudeCodeViewport.composerWidth.test) — the job header's [⋯] menu no
  * longer repeats it.
  */
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
 import { render, screen, cleanup, fireEvent, within, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { CODER_SWITCH_STARTS_FROM, type Job, type Todo } from '@runhq/server-protocol';
 import { useConnectionStore, useAgentStore, useInstanceStore, useJobStore } from '@runhq/ui';
 import { JobHeader, JobHeaderActions } from './JobView';
@@ -72,7 +72,7 @@ const openDialog = (job: Job = baseJob, from: 'claude' | 'codex' = 'claude') => 
     { container: appRoot },
   );
 };
-let onClose: ReturnType<typeof vi.fn>;
+let onClose: Mock<() => void>;
 
 beforeEach(() => {
   appRoot = document.createElement('div');

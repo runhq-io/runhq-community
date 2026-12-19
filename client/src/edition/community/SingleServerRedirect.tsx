@@ -2,7 +2,7 @@
  * Community's `/`: the one server's workspace (@runhq/ui edition/singleServer.ts).
  */
 import { useTranslation } from 'react-i18next';
-import { Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router';
 import { loadSingleServer, useSingleServerStore } from '@runhq/ui/edition/singleServer';
 import { SECONDARY_BUTTON } from '@/components/users/crmControls';
 import { PageLoading } from '@/pages/lazyPages';

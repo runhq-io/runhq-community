@@ -13,11 +13,9 @@ import type {
  * is row-deletion only. Accepted at the boundary so the model can include
  * it without producing `invalid_input`; ignored on the way to the service.
  */
-const clearActiveGoalSchema = z
-  .object({
+const clearActiveGoalSchema = z.strictObject({
     reason: z.string().max(500).optional(),
-  })
-  .strict();
+  });
 
 /**
  * Operator tool definition for `clear_active_goal` (M8 D20).
@@ -60,7 +58,7 @@ export const clearActiveGoalTool: OperatorTool<ClearActiveGoalArgs, ClearActiveG
   async execute(args, ctx, services): Promise<ToolResult> {
     const parsed = clearActiveGoalSchema.safeParse(args);
     if (!parsed.success) {
-      return { ok: false, error: 'invalid_input', details: parsed.error.flatten() };
+      return { ok: false, error: 'invalid_input', details: z.flattenError(parsed.error) };
     }
     if (!services.activeGoals) {
       return { ok: false, error: 'tool_not_wired', details: 'activeGoals service missing' };

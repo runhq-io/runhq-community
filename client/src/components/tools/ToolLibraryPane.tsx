@@ -13,7 +13,7 @@
  * coming back keeps its scroll position.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router';
 import {
   DEFAULT_STRIP_TOOLS,
   useAppStore,

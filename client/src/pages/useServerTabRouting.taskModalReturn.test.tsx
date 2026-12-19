@@ -10,7 +10,7 @@
 import { describe, it, expect, beforeEach, afterEach, beforeAll } from 'vitest';
 import { render, waitFor, cleanup, act } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { BrowserRouter, useNavigate, useSearchParams } from 'react-router-dom';
+import { BrowserRouter, useNavigate, useSearchParams } from 'react-router';
 import {
   useProjectStore,
   useJobStore,
@@ -89,7 +89,8 @@ function wrapper({ children }: { children: ReactNode }) {
 function renderShell(initialPath: string) {
   window.history.replaceState({}, '', initialPath);
   const urlSyncRef = { current: false };
-  return render(<Harness urlSyncRef={urlSyncRef} />, { wrapper });
+  render(<Harness urlSyncRef={urlSyncRef} />, { wrapper });
+  return urlSyncRef;
 }
 
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 10)); });
@@ -126,9 +127,13 @@ afterEach(() => {
 
 describe('REPRO — closing a task modal opened from the job page returns to the job page', () => {
   it('round-trips job → task modal → close → job', async () => {
-    renderShell(`/server/${SERVER}/project/p_a/jobs/job_a`);
+    const urlSyncRef = renderShell(`/server/${SERVER}/project/p_a/jobs/job_a`);
     await settle();
     expect(screen).toBe('JOBVIEW:job_a');
+    // Settled means the cold load's layout read is done too: until it is, the
+    // routing hook holds its URL-sync guard, and a navigation committed under
+    // the guard is not bridged (a known gap, independent of this flow).
+    await waitFor(() => expect(urlSyncRef.current).toBe(false));
 
     // 1) Click "View Task" (JobView): selectJob(null) + selectChannel + navigate
     //    to the legacy /channel/:cid?todo= URL, now tagged with fromJob.
@@ -137,10 +142,13 @@ describe('REPRO — closing a task modal opened from the job page returns to the
       useChannelStore.getState().selectChannel('chan_todo');
       navigateFn!(`/server/${SERVER}/channel/chan_todo?todo=task_1&fromJob=job_a`);
     });
-    await settle();
-    // The bridge lands on the Tickets tool, carrying todo + fromJob.
-    expect(window.location.pathname).toBe(`/server/${SERVER}/project/p_a/tickets`);
-    expect(screen).toBe('TODOVIEW:task_1');
+    // The bridge lands on the Tickets tool, carrying todo + fromJob. React
+    // Router renders a navigation as a transition, so the bridge's redirect
+    // commits when that render does: wait for it rather than a fixed delay.
+    await waitFor(() => {
+      expect(window.location.pathname).toBe(`/server/${SERVER}/project/p_a/tickets`);
+      expect(screen).toBe('TODOVIEW:task_1');
+    });
     expect(new URLSearchParams(window.location.search).get('todo')).toBe('task_1');
     expect(new URLSearchParams(window.location.search).get('fromJob')).toBe('job_a');
 
@@ -157,10 +165,10 @@ describe('REPRO — closing a task modal opened from the job page returns to the
       useTabStore.getState().selectTab(target!.projectId, 'jobs');
       navigateFn!(target!.path, { replace: true });
     });
-    await settle();
-
     // FIXED: back on the job page in its previous state, no loading/empty surface.
-    expect(window.location.pathname).toBe(`/server/${SERVER}/project/p_a/jobs/job_a`);
-    expect(screen).toBe('JOBVIEW:job_a');
+    await waitFor(() => {
+      expect(window.location.pathname).toBe(`/server/${SERVER}/project/p_a/jobs/job_a`);
+      expect(screen).toBe('JOBVIEW:job_a');
+    });
   });
 });

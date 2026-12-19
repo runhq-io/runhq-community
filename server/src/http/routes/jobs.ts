@@ -197,8 +197,9 @@ export function registerLiveChatPostRoutes(app: Hono<any>, deps: LiveChatPostDep
 
   const authAndMessage = async (
     c: import('hono').Context,
+    jobId: string,
   ): Promise<{ job: LiveChatJobRec; message: string } | { error: string; status: 400 | 403 | 404 }> => {
-    const job = jobService.get(c.req.param('id'));
+    const job = jobService.get(jobId);
     if (!job) return { error: 'Job not found', status: 404 };
     const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
     const token = c.req.header('X-RunHQ-Job-Token') ?? body.token;
@@ -220,7 +221,7 @@ export function registerLiveChatPostRoutes(app: Hono<any>, deps: LiveChatPostDep
   // team already sees everything the coder does, so screening there only cost
   // the coder rejected replies it had to rewrite.
   app.post('/jobs/:id/say', async (c) => {
-    const r = await authAndMessage(c);
+    const r = await authAndMessage(c, c.req.param('id'));
     if ('error' in r) return c.json({ ok: false, error: r.error }, r.status);
     const { job, message } = r;
 
@@ -289,7 +290,7 @@ export function registerLiveChatPostRoutes(app: Hono<any>, deps: LiveChatPostDep
 
   // The customer activity feed (status-change gated, short summary).
   app.post('/jobs/:id/milestone', async (c) => {
-    const r = await authAndMessage(c);
+    const r = await authAndMessage(c, c.req.param('id'));
     if ('error' in r) return c.json({ ok: false, error: r.error }, r.status);
     const { job, message } = r;
 

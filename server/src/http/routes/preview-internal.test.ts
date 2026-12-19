@@ -1,8 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import * as http from 'node:http';
 import * as net from 'node:net';
 import { Readable } from 'node:stream';
-import { probePort, createPreviewInternalRouter } from './preview-internal.js';
+import { probePort, createPreviewInternalRouter, type TerminalManagerForPreview } from './preview-internal.js';
 import {
   signPreviewSessionToken,
   verifyPreviewSessionToken,
@@ -106,10 +106,10 @@ const okAuth = {
 
 describe('POST /__preview/start-channel', () => {
   let tracker: ChannelStartTracker;
-  let writeStub: ReturnType<typeof vi.fn>;
-  let createSessionStub: ReturnType<typeof vi.fn>;
-  let getSessionsStub: ReturnType<typeof vi.fn>;
-  let closeStub: ReturnType<typeof vi.fn>;
+  let writeStub: Mock<TerminalManagerForPreview['write']>;
+  let createSessionStub: Mock<TerminalManagerForPreview['createSession']>;
+  let getSessionsStub: Mock<TerminalManagerForPreview['getSessionsForAgent']>;
+  let closeStub: Mock<TerminalManagerForPreview['close']>;
 
   beforeEach(() => {
     tracker = new ChannelStartTracker();

@@ -28,7 +28,7 @@
 import React from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -147,10 +147,19 @@ function Navigator() {
   return null;
 }
 
+/** The router's pathname, as committed (a transition can render one it never commits). */
+let currentPath = '';
+function LocationProbe() {
+  const { pathname } = useLocation();
+  React.useEffect(() => { currentPath = pathname; }, [pathname]);
+  return null;
+}
+
 function renderPage() {
   return render(
     <MemoryRouter initialEntries={[`/server/${SERVER_ID}`]}>
       <Navigator />
+      <LocationProbe />
       <Routes>
         <Route path="/server/:serverId/*" element={<ServerPage />} />
       </Routes>
@@ -317,6 +326,11 @@ describe('ServerPage — a reconnect to the same workspace', () => {
     it('covers the workspace rather than replacing it', async () => {
       renderPage();
       await waitFor(() => expect(screen.getByText(`tab-content:${PROJECT.id}`)).toBeTruthy());
+      // The bare server URL settles on the project's URL, and entering a project
+      // URL releases the channel layer. React Router commits that navigation as
+      // a transition, which can land after the workspace is already on screen:
+      // open the channel only once the address has settled.
+      await waitFor(() => expect(currentPath.startsWith(`/server/${SERVER_ID}/project/${PROJECT.id}/`)).toBe(true));
       await act(async () => {
         useChannelStore.setState({
           selectedChannelId: 'ch1',

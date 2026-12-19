@@ -7,7 +7,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { createHash } from 'node:crypto';
-import archiver from 'archiver';
+import ZipStream from 'zip-stream';
 import { PassThrough, Readable, pipeline } from 'stream';
 import { contentDispositionAttachment } from '@runhq/server-protocol';
 import type { RouteDeps, Variables } from './deps.js';
@@ -331,7 +331,7 @@ function zipEntries(view: PathView, targets: { real: string; name: string }[]): 
  * The client going away stops the archive and closes the open file.
  */
 function zipStream(view: PathView, entries: { real: string; name: string }[]): ReadableStream<Uint8Array> {
-  const archive = archiver('zip', { zlib: { level: 5 } });
+  const archive = new ZipStream({ zlib: { level: 5 } });
   const out = new PassThrough();
   let current: fs.ReadStream | null = null;
   let gone = false;
@@ -339,24 +339,19 @@ function zipStream(view: PathView, entries: { real: string; name: string }[]): R
     gone = true;
     current?.destroy();
   });
-  /** Resolves when archiver has written the entry just appended; false when the download ended first. */
-  const written = () =>
+  /**
+   * Write one entry: resolves true once it is in the archive, false when the download ended first (the archive is
+   * destroyed then and never calls back), and rejects with the entry's error (its file failing to read).
+   */
+  const write = (source: Buffer | fs.ReadStream, name: string) =>
     new Promise<boolean>((resolve, reject) => {
-      const done = (ok: boolean) => () => {
-        archive.off('entry', onEntry);
-        out.off('close', onClose);
-        archive.off('error', onError);
-        resolve(ok);
-      };
-      const onEntry = done(true);
-      const onClose = done(false);
-      const onError = (err: Error) => {
-        done(false)();
-        reject(err);
-      };
-      archive.once('entry', onEntry);
+      const onClose = () => resolve(false);
       out.once('close', onClose);
-      archive.once('error', onError);
+      archive.entry(source, { name }, (err) => {
+        out.off('close', onClose);
+        if (err) reject(err);
+        else resolve(true);
+      });
     });
   void (async () => {
     for (const entry of entries) {
@@ -368,18 +363,17 @@ function zipStream(view: PathView, entries: { real: string; name: string }[]): R
         continue; // gone since the walk
       }
       if ('refusal' in opened) continue;
-      const wait = written();
+      let source: Buffer | fs.ReadStream;
       if (opened.size === 0) {
         fs.closeSync(opened.fd);
-        archive.append(Buffer.alloc(0), { name: entry.name });
+        source = Buffer.alloc(0);
       } else {
-        current = fileByteStream(opened.fd, opened.size);
-        archive.append(current, { name: entry.name });
+        source = current = fileByteStream(opened.fd, opened.size);
       }
-      if (!(await wait)) return;
+      if (!(await write(source, entry.name))) return;
       current = null;
     }
-    if (!gone) await archive.finalize();
+    if (!gone) archive.finalize();
   })().catch((err) => {
     current?.destroy();
     archive.destroy(err instanceof Error ? err : new Error(String(err)));

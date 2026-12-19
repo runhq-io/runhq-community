@@ -5,7 +5,7 @@
 // NOT navigate anywhere: plain create AND create-and-start both leave the
 // user exactly where they are (the job runs in the background).
 // These tests pin both.
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
 import { createRoot, Root } from 'react-dom/client';
 import { act } from 'react-dom/test-utils';
 import React from 'react';
@@ -47,7 +47,7 @@ async function flush() {
 describe('CreateTodoModal', () => {
   let container: HTMLDivElement;
   let root: Root;
-  let onClose: ReturnType<typeof vi.fn>;
+  let onClose: Mock<() => void>;
 
   beforeEach(() => {
     useChannelStore.setState({ channels: new Map([[CHANNEL.id, CHANNEL]]) });

@@ -1,6 +1,4 @@
-import { relative } from 'node:path';
-import type { RunnerTestFile } from 'vitest';
-import type { TestModule } from 'vitest/node';
+import type { SerializedError, TestModule, TestRunEndReason } from 'vitest/node';
 import { DotReporter } from 'vitest/reporters';
 
 /**
@@ -23,21 +21,25 @@ export default class DeployReporter extends DotReporter {
     super({ isTTY: false });
   }
 
-  override onFinished(files: RunnerTestFile[] = this.ctx.state.getFiles(), errors: unknown[] = this.ctx.state.getUnhandledErrors()): void {
-    super.onFinished(files, errors);
+  override onTestRunEnd(
+    testModules: ReadonlyArray<TestModule>,
+    unhandledErrors: ReadonlyArray<SerializedError>,
+    reason: TestRunEndReason,
+  ): void {
+    super.onTestRunEnd(testModules, unhandledErrors, reason);
 
     const failed: string[] = [];
-    for (const file of files) {
-      const module = this.ctx.state.getReportedEntity(file) as TestModule | undefined;
-      if (!module) continue;
-      const path = relative(this.ctx.config.root, module.moduleId);
+    for (const module of testModules) {
+      const path = this.relative(module.moduleId);
       if (module.errors().length > 0) failed.push(`${path} (module failed to run)`);
       for (const suite of module.children.allSuites()) {
         if (suite.errors().length > 0) failed.push(`${path} > ${suite.fullName} (suite hook failed)`);
       }
       for (const test of module.children.allTests('failed')) failed.push(`${path} > ${test.fullName}`);
     }
-    if (errors.length > 0) failed.push(`${errors.length} unhandled error${errors.length === 1 ? '' : 's'} (see "Unhandled Errors" above)`);
+    if (unhandledErrors.length > 0) {
+      failed.push(`${unhandledErrors.length} unhandled error${unhandledErrors.length === 1 ? '' : 's'} (see "Unhandled Errors" above)`);
+    }
     if (failed.length === 0) return;
 
     this.log(`Failed (${failed.length}):`);

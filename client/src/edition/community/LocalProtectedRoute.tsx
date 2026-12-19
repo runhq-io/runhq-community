@@ -3,7 +3,7 @@
  * goes to setup, signed out goes to sign-in (and comes back here after).
  */
 import type React from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router';
 import { useAuthStore } from '@runhq/ui';
 import { useLocalAuthStore } from '@runhq/ui/edition/localAuth';
 import { ConnectionErrorScreen } from '@/components/ConnectionErrorScreen';

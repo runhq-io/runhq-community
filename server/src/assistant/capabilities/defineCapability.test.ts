@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { READ_TOOL, ACTION_TOOL } from '@runhq/server-protocol';
 import { defineCapability } from './defineCapability.js';
 import { refusalResult } from './refusals.js';

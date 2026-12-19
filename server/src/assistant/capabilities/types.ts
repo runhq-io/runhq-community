@@ -6,7 +6,7 @@
  * unattended turns) and where it runs (`execution`: here, or in the browser
  * that asked).
  */
-import type { z } from 'zod/v4';
+import type { z } from 'zod';
 import type { AssistantModuleId, AssistantToolDefinition } from '@runhq/server-protocol';
 import type { ServerToolResult } from '../AssistantToolRegistry.js';
 import type { ToolContext } from '../modules/types.js';

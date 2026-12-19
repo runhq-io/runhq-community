@@ -10,7 +10,7 @@
 import React from 'react';
 import { describe, it, expect, afterEach, beforeEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import type { AssistantAction } from '@runhq/server-protocol';
 import { useConnectionStore, useProjectStore } from '@runhq/ui';
 import { isReportableAction } from '@runhq/ui';

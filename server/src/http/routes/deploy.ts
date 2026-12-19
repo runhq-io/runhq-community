@@ -374,7 +374,8 @@ export function createDeployRoutes(deps: RouteDeps): Hono<{ Variables: Variables
 
   // Pause (PUT) / resume (DELETE): the same gate as stopping it. Resuming acts on
   // the authority of whoever armed it, as before; who paused it is only named.
-  const setPaused = (paused: boolean) => (c: Context<{ Variables: Variables }>) => {
+  const FIX_LOOP_PAUSE = '/projects/:projectId/deploy/fix-loop/:environmentId/pause';
+  const setPaused = (paused: boolean) => (c: Context<{ Variables: Variables }, typeof FIX_LOOP_PAUSE>) => {
     if (!projectService || !deployFixLoopService) return c.json({ success: false, error: 'Deploy not available' }, 503);
     const permErr = requireServerPermission(c, 'manage_project');
     if (permErr) return c.json({ success: false, error: permErr }, 403);
@@ -388,8 +389,8 @@ export function createDeployRoutes(deps: RouteDeps): Hono<{ Variables: Variables
     if (!updated) return c.json({ success: false, error: paused ? 'Deploy until it works is not running for that environment' : 'Deploy until it works is not paused for that environment' }, 409);
     return c.json({ success: true, data: updated });
   };
-  api.put('/projects/:projectId/deploy/fix-loop/:environmentId/pause', setPaused(true));
-  api.delete('/projects/:projectId/deploy/fix-loop/:environmentId/pause', setPaused(false));
+  api.put(FIX_LOOP_PAUSE, setPaused(true));
+  api.delete(FIX_LOOP_PAUSE, setPaused(false));
 
   api.delete('/projects/:projectId/deploy/fix-loop/:environmentId', (c) => {
     if (!projectService || !deployFixLoopService) return c.json({ success: false, error: 'Deploy not available' }, 503);

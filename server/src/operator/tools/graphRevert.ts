@@ -143,7 +143,7 @@ export const graphRevertTool: OperatorTool<{ toVersion: number }> = {
   async execute(args, ctx, services): Promise<ToolResult> {
     const parsed = graphRevertSchema.safeParse(args);
     if (!parsed.success) {
-      return { ok: false, error: 'invalid_input', details: parsed.error.flatten() };
+      return { ok: false, error: 'invalid_input', details: z.flattenError(parsed.error) };
     }
     if (
       !services.patchService

@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router';
 import { useShallow } from 'zustand/react/shallow';
 import { Loader2, CreditCard, RefreshCw, AlertTriangle, RotateCcw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';

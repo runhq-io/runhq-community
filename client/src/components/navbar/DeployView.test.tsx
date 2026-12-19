@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
 import React from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { act } from 'react-dom/test-utils';
@@ -36,9 +36,9 @@ beforeEach(() => { viewport = installViewportMatchMedia(1280); });
 afterEach(() => viewport.restore());
 
 // Seeded into the real todo store so DeployView's filing path runs end to end.
-const mockCreateTodo = vi.fn<[any], Promise<string | null>>();
+const mockCreateTodo = vi.fn<(input: any) => Promise<string | null>>();
 // What "View ticket" asks the host for: the ticket opened in the Jobs tool, on its job.
-const mockOpenTicket = vi.fn<[string], void>();
+const mockOpenTicket = vi.fn<(todoId: string) => void>();
 // The project's channels, as the real channel store holds them.
 const channelsRef = { current: [{ id: 'chan_todo', type: 'todo' }] as Array<{ id: string; type: string }> };
 const seedChannels = () => {
@@ -61,7 +61,7 @@ const FAILED: DeployRecord = {
 
 let onUpdateHandler: ((e: { projectId: string; record: DeployRecord }) => void) | null = null;
 // The server's "remember this ticket on the run" write.
-const mockLinkTicket = vi.fn<[string, string, string, string], Promise<DeployRecord>>();
+const mockLinkTicket = vi.fn<(projectId: string, recordId: string, kind: string, todoId: string) => Promise<DeployRecord>>();
 
 function installServer(
   history: DeployRecord[],
@@ -813,7 +813,7 @@ describe('DeployView — deploy command failure', () => {
 describe('DeployView — the launcher runs exactly what is ticked', () => {
   let container: HTMLDivElement;
   let root: Root;
-  let triggerMock: ReturnType<typeof vi.fn>;
+  let triggerMock: Mock<(...args: unknown[]) => Promise<DeployRecord>>;
   beforeEach(() => {
     triggerMock = vi.fn().mockResolvedValue(runningRecord({ id: 'd1', phase: 'testing' }));
     container = document.createElement('div');
@@ -1081,7 +1081,7 @@ describe('DeployView — stale trigger() response race (F2)', () => {
 describe('DeployView — refused deploy', () => {
   let container: HTMLDivElement;
   let root: Root;
-  let triggerMock: ReturnType<typeof vi.fn>;
+  let triggerMock: Mock<(...args: unknown[]) => Promise<DeployRecord>>;
 
   beforeEach(() => {
     triggerMock = vi.fn();

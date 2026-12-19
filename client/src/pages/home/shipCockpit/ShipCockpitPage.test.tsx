@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const userEvent = { click: async (el: Element) => { fireEvent.click(el); } };
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import type { ShipOverview, ShipProject, ShipTicket } from '@/lib/shipOverview';
 
 const fetchShipOverview = vi.fn();

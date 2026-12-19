@@ -12,7 +12,7 @@
  * the props are omitted and the Dashboard keeps its legacy channel/page model.
  */
 import { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import type { Todo, Job } from '@runhq/server-protocol';
 import {
   useAppStore,

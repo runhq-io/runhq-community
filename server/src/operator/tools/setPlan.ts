@@ -19,8 +19,7 @@ import type {
  * service layer; we still reject all-whitespace strings here so callers see a
  * predictable rejection without a round-trip to the service.
  */
-const setPlanSchema = z
-  .object({
+const setPlanSchema = z.strictObject({
     goal: z
       .string()
       .min(1, 'goal must be a non-empty string')
@@ -31,8 +30,7 @@ const setPlanSchema = z
       .refine((s) => s.trim().length > 0, 'goal must be a non-empty string'),
     steps: z
       .array(
-        z
-          .object({
+        z.strictObject({
             description: z
               .string()
               .min(1, 'step description must be a non-empty string')
@@ -44,16 +42,14 @@ const setPlanSchema = z
                 (s) => s.trim().length > 0,
                 'step description must be a non-empty string',
               ),
-          })
-          .strict(),
+          }),
       )
       .min(1, 'plan must contain at least one step')
       .max(
         PLAN_MAX_STEPS,
         `plan exceeds max step count of ${PLAN_MAX_STEPS}`,
       ),
-  })
-  .strict();
+  });
 
 /**
  * Operator tool definition for `set_plan` (M8 D17).
@@ -121,7 +117,7 @@ export const setPlanTool: OperatorTool<SetPlanArgs, SetPlanResult> = {
   async execute(args, ctx, services): Promise<ToolResult> {
     const parsed = setPlanSchema.safeParse(args);
     if (!parsed.success) {
-      return { ok: false, error: 'invalid_input', details: parsed.error.flatten() };
+      return { ok: false, error: 'invalid_input', details: z.flattenError(parsed.error) };
     }
     if (!services.plans) {
       return { ok: false, error: 'tool_not_wired', details: 'plans service missing' };

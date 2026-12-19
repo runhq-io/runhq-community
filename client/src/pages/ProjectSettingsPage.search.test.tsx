@@ -7,7 +7,7 @@
 import React from 'react';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { act, cleanup, render, screen, fireEvent } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import type { DeployEnvironment, Project } from '@runhq/server-protocol';
 
 // Stable across renders, as the real hooks' values are: a fresh object per render

@@ -85,6 +85,9 @@ function isAvailableLocale(code: string): code is AvailableLocale {
  */
 const catalogBackend: BackendModule = {
   type: 'backend',
+  // read(language, namespace, callback): declared, not left to i18next to guess
+  // from the parameter count (deprecated since i18next 26.7).
+  callbackApi: true,
   init() {},
   read(language, namespace, callback) {
     if (!isAvailableLocale(language)) {

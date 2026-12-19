@@ -16,8 +16,7 @@ import type {
  * Evidence is capped at the same length as a step description so the
  * resulting plan card stays single-glance readable.
  */
-const updatePlanStepSchema = z
-  .object({
+const updatePlanStepSchema = z.strictObject({
     planId: z.string().min(1, 'planId must be a non-empty string'),
     stepId: z.string().min(1, 'stepId must be a non-empty string'),
     status: z.enum(['in_progress', 'done', 'skipped', 'failed']),
@@ -28,8 +27,7 @@ const updatePlanStepSchema = z
         `evidence exceeds maximum length of ${PLAN_STEP_MAX_DESCRIPTION_LEN} characters`,
       )
       .optional(),
-  })
-  .strict();
+  });
 
 /**
  * Operator tool definition for `update_plan_step` (M8 D17).
@@ -94,7 +92,7 @@ export const updatePlanStepTool: OperatorTool<UpdatePlanStepArgs, UpdatePlanStep
   async execute(args, ctx, services): Promise<ToolResult> {
     const parsed = updatePlanStepSchema.safeParse(args);
     if (!parsed.success) {
-      return { ok: false, error: 'invalid_input', details: parsed.error.flatten() };
+      return { ok: false, error: 'invalid_input', details: z.flattenError(parsed.error) };
     }
     if (!services.plans) {
       return { ok: false, error: 'tool_not_wired', details: 'plans service missing' };

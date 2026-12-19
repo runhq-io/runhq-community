@@ -157,8 +157,11 @@ function makeHarness(
 
 const requester = { clientId: 'c1', userId: 'u1', userName: 'Ada', isOwner: false, authToken: 'tok' };
 
+// Silenced per test and restored after it, so a test counting console.error
+// calls sees only its own.
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+  return () => consoleError.mockRestore();
 });
 
 // --- direct turns -------------------------------------------------------------

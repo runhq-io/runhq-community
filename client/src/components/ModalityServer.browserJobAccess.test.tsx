@@ -7,7 +7,7 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, cleanup, act } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import type { Job } from '@runhq/server-protocol';
 import { useAuthStore, useInstanceStore, useJobStore, useUserDirectoryStore } from '@runhq/ui';
 import { useJobAccess } from './remoteBrowser/jobAccess';

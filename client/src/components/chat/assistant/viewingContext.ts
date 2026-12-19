@@ -23,7 +23,7 @@
  * router or a store; `useViewingContext` is the live wiring.
  */
 import { useMemo } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router';
 import { parseProjectSettingsTarget, resolveToolId, TOOLS, useConnectionStore, useJobStore, useProjectStore, useTabStore, type ToolId } from '@runhq/ui';
 import { assistantSurfaceProjectId, type AssistantContext, type AssistantSurface } from '@runhq/server-protocol';
 import {

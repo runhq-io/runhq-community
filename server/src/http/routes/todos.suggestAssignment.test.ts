@@ -19,17 +19,17 @@ vi.mock('../../services/suggestAgentForTodo.js', () => ({
 const TODO = { id: 'todo_1', title: 'Fix the bug', status: 'pending', canonicalTaskId: null };
 
 vi.mock('../../services/WorkspaceTaskReadService.js', () => ({
-  WorkspaceTaskReadService: vi.fn().mockImplementation(() => ({
+  WorkspaceTaskReadService: vi.fn().mockImplementation(function () { return {
     get: vi.fn(async (id: string) => (id === TODO.id ? TODO : null)),
-  })),
+  }; }),
 }));
 
 vi.mock('../../services/TaskAttachmentStorageService.js', () => ({
-  TaskAttachmentStorageService: vi.fn().mockImplementation(() => ({})),
+  TaskAttachmentStorageService: vi.fn().mockImplementation(function () { return {}; }),
 }));
 
 vi.mock('../../services/TaskAttachmentMaterializationService.js', () => ({
-  TaskAttachmentMaterializationService: vi.fn().mockImplementation(() => ({})),
+  TaskAttachmentMaterializationService: vi.fn().mockImplementation(function () { return {}; }),
 }));
 
 const { createTodoRoutes } = await import('./todos.js');

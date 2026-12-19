@@ -31,7 +31,7 @@
  * Server-agnostic: nothing here needs a workspace connection.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router';
 import {
   EyeOff,
   LogOut,

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
+import { useSearchParams, useNavigate, useLocation } from 'react-router';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import type { Channel, TicketCategory, Todo, TodoAttachment, TodoType, TodoVisibility } from '@runhq/server-protocol';
 import { isActiveTodoStatus, isTerminalStatus, parseTicketCategory, TICKET_CATEGORIES } from '@runhq/server-protocol';

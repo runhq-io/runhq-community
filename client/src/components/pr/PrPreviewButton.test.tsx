@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import React from 'react';
 import { PrPreviewButton } from './PrPreviewButton';
 // The transport moved to @runhq/ui (the app's job Preview control shares it);
@@ -82,7 +82,9 @@ beforeEach(() => {
   vi.mocked(api.unwatchPrPreview).mockResolvedValue({ watching: false });
   window.open = vi.fn();
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+// vi.restoreAllMocks() only undoes vi.spyOn; the automocked API's and the
+// module-level vi.fn()s' calls and per-test implementations are reset here.
+afterEach(() => { cleanup(); vi.resetAllMocks(); vi.restoreAllMocks(); });
 
 describe('PrPreviewButton', () => {
   it('renders the idle Preview action and starts on click', async () => {

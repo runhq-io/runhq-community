@@ -8,7 +8,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import type { AutoMergeStatus, Job, Todo, ProjectGithubLink, PrAudit } from '@runhq/server-protocol';
 import { useConnectionStore } from '@runhq/ui';
 import { JobHeaderActions } from './JobView';

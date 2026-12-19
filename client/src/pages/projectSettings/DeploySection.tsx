@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { Plus, Trash2, Rocket, GitBranch, Check, Wand2, Loader2, Sparkles, FlaskConical, ArrowRight } from 'lucide-react';
 import type { DeployAudit, DeployEnvironment, DeploySuccessAction } from '@runhq/server-protocol';
 import {

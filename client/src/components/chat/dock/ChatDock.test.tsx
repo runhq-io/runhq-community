@@ -12,7 +12,7 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup, within, act, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { useAuthStore, useChannelStore, useChatActivityStore, useChatDockStore, useConnectionStore, useProjectStore, useUnreadStore, useJobStore } from '@runhq/ui';
 
 vi.mock('../../ChannelView', () => ({

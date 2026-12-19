@@ -11,7 +11,7 @@
  * is what the browser picks up, and the dragstart bubbles out to the card.
  */
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { Folder, MoreVertical, PinOff } from 'lucide-react';
 import type { DashboardProject } from '@/api/homeDashboardApi';
 import { ServerIcon } from '@/components/ServerIcon';

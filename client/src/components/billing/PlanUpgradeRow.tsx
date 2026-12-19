@@ -6,7 +6,7 @@
  * In the Community edition the button is RunHQ cloud's sign-up instead.
  */
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import type { UpgradeOffer } from '@runhq/ui/platform/purchases';
 import { SECONDARY_BUTTON } from '../users/crmControls';
 import { BILLING_PATH } from '../../lib/billingPath';

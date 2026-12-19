@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2, Play, ExternalLink, Square, AlertTriangle, Settings, Terminal as TerminalIcon, Bell, BellRing } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { useAppStore, useProjectStore, useConnectionStore, useJobStore, useTabStore } from '@runhq/ui';
 import { startPrPreview, stopPrPreview, fetchPrPreviewWatch, watchPrPreview, unwatchPrPreview } from '../../api/prPreviewApi';
 import { GithubApiError } from '../../api/githubApi';

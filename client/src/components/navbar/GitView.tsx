@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import {
   GitCommit, GitBranch, GitMerge, GitPullRequest, Loader, AlertTriangle, Github,
   FolderGit2, CheckSquare, ChevronRight, ChevronUp, ChevronDown, ExternalLink, XCircle, Bot, User, Clock,

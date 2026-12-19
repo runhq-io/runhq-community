@@ -7,7 +7,7 @@
 // account menu hands Settings and Sign out to the app.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { HOST_GLOBAL, parseEmbedToHost, useAppStore } from '@runhq/ui';
 
 let mobile = true;

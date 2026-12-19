@@ -8,7 +8,7 @@
 import React from 'react';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { cleanup, render, screen, fireEvent } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import type { DeployAudit, DeployEnvironment, Project } from '@runhq/server-protocol';
 import { deployAuditPreset } from '@runhq/server-protocol';
 

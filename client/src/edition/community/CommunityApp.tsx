@@ -4,7 +4,7 @@
  * cloud's — the console's feedback widget, AI credit, the phone, push,
  * desktop windows, notification mutes and the inbox the cloud API keeps.
  */
-import { Route, Routes } from 'react-router-dom';
+import { Route, Routes } from 'react-router';
 import { isSelectableText } from '@/lib/selectableText';
 import { useKeyboardInset } from '@/hooks/useKeyboardInset';
 import { useLongPressContextMenu } from '@/hooks/useLongPressContextMenu';

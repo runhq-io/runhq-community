@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router';
 import { FolderKanban, Plus, Pencil, Trash2, Check, X, GripVertical } from 'lucide-react';
 import { useActiveJobs, useProjectList, useProjectStore } from '@runhq/ui';
 import { useProjectToolCounts } from '../../hooks/useToolCounts';

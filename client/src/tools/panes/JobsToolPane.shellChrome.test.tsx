@@ -11,8 +11,8 @@ import { render, cleanup } from '@testing-library/react';
 import type { Job } from '@runhq/server-protocol';
 import { ShellChromeProvider, useShellChromeHost } from '../../components/shell/shellChrome';
 import { PaneVisibleContext } from '../../components/navbar/paneVisibility';
-import { MemoryRouter } from 'react-router-dom';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
+import { MemoryRouter } from 'react-router';
 import { JobsToolPane } from './JobsToolPane';
 
 let mobile = true;

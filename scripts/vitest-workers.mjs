@@ -45,15 +45,9 @@ import os from 'node:os';
  *   perf-2x-8gb          2     7942      2      1   (the measured 1.63x)
  *   perf-4x-16gb         4    15900      4      3
  *
- * ⚠️ Callers MUST apply this to BOTH the min and max worker settings.
- * Vitest resolves them independently (`resolveConfig`: `minThreads =
- * poolOptions.minForks ?? config.minWorkers ?? threadsCount`, where
- * `threadsCount` is `cores - 1`). Setting only the max means the min silently
- * stays at `cores - 1`, and tinypool then THROWS
- * `RangeError: options.minThreads and options.maxThreads must not conflict`
- * whenever this returns fewer than `cores - 1` — i.e. vitest refuses to run at
- * all on exactly the RAM-bound tiers above. Reproduced on a simulated 4-core
- * machine; a 2-core box cannot hit it, which is why it is easy to miss.
+ * Callers set it as `maxWorkers`, the only worker-count setting since vitest
+ * 4 (its own pool, no tinypool: `minWorkers`, `poolOptions.*.minForks` and
+ * the min/max conflict they could raise are gone).
  */
 
 /** Rough resident cost of one vitest fork running a typical suite. */
@@ -62,12 +56,14 @@ const MB_PER_WORKER = 512;
 /**
  * Resolve the worker count for this machine.
  *
- * An explicit `VITEST_MAX_FORKS` / `VITEST_MAX_THREADS` always wins, so an
- * operator (or the workspace entrypoint) can override the heuristic without
- * editing config. Returns at least 1.
+ * An explicit `VITEST_MAX_WORKERS` always wins, so an operator can override
+ * the heuristic without editing config. Vitest 4 itself applies that variable
+ * over the config's `maxWorkers`; reading it here too keeps this function's
+ * answer the count vitest actually runs. (vitest 4 no longer reads
+ * `VITEST_MAX_FORKS` / `VITEST_MAX_THREADS`.) Returns at least 1.
  */
 export function vitestMaxWorkers() {
-  const override = process.env.VITEST_MAX_FORKS ?? process.env.VITEST_MAX_THREADS;
+  const override = process.env.VITEST_MAX_WORKERS;
   if (override !== undefined) {
     const n = Number.parseInt(override, 10);
     if (Number.isFinite(n) && n > 0) return n;

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { useTabStore, useProjectStore, useChannelStore, useAppStore, TOOLS } from '@runhq/ui';
 import type { Project } from '@runhq/server-protocol';
 import { ProjectNavbar } from './ProjectNavbar';

@@ -156,7 +156,7 @@ export const proposeGraphPatchTool: OperatorTool<{ patch: WorkflowPatch }> = {
   async execute(args, ctx, services): Promise<ToolResult> {
     const parsed = proposeGraphPatchSchema.safeParse(args);
     if (!parsed.success) {
-      return { ok: false, error: 'invalid_input', details: parsed.error.flatten() };
+      return { ok: false, error: 'invalid_input', details: z.flattenError(parsed.error) };
     }
     if (!services.patchService || !services.approvalService || !services.requestApprovalCard) {
       return { ok: false, error: 'tool_not_wired', details: 'M6 surfaces missing' };

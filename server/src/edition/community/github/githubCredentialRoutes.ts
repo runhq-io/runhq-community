@@ -26,7 +26,7 @@ export interface GitHubCredentialRouteDeps {
 
 const saveSchema = z.object({
   token: z.string().min(1).max(512),
-  apiBaseUrl: z.string().url().max(512).nullish(),
+  apiBaseUrl: z.url().max(512).nullish(),
 });
 
 /** HTTP status for a failed save: GitHub's verdict on the token, or our 400. */

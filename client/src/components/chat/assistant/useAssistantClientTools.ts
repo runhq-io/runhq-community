@@ -9,7 +9,7 @@
  * while the dock shows that room, or is closed.
  */
 import { useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { useConnectionStore } from '@runhq/ui';
 import { runAssistantClientTool } from './assistantClientTools';
 

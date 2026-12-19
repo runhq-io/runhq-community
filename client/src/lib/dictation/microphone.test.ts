@@ -34,7 +34,8 @@ function fakeRecognizer() {
     stop: vi.fn((): void => { instance.onend?.(); }),
     abort: vi.fn(),
   };
-  const Recognizer = vi.fn(() => instance) as unknown as SpeechRecognitionConstructor;
+  // Called with `new`: a constructor that hands back the fake instance.
+  const Recognizer = vi.fn(function () { return instance; }) as unknown as SpeechRecognitionConstructor;
   return { Recognizer, instance };
 }
 

@@ -4,7 +4,7 @@ import { render, fireEvent, waitFor, act } from '@testing-library/react';
 import { CreateTodoPanel } from './CreateTodoPanel';
 
 describe('CreateTodoPanel attachments', () => {
-  let uploadFile: Mock<[file: File, name: string], Promise<{ filename: string; mimeType: string } | null>>;
+  let uploadFile: Mock<(file: File, name: string) => Promise<{ filename: string; mimeType: string } | null>>;
   let previousServer: unknown;
 
   beforeEach(() => {

@@ -12,16 +12,19 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { act, render, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import type { Channel } from '@runhq/server-protocol';
 import { useChannelStore, useTodoStore } from '@runhq/ui';
 import { TodoView } from './TodoView';
 
+// Like the real virtualizer, renders only a screenful of rows: the counts are
+// read for every listed task, not for the rows on screen, and rendering all
+// 1201 rows in jsdom took ~14 s on its own.
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: ({ count, getItemKey }: { count: number; getItemKey: (i: number) => unknown }) => ({
     getTotalSize: () => count * 64,
     getVirtualItems: () =>
-      Array.from({ length: count }, (_, index) => ({ index, key: getItemKey(index), start: index * 64 })),
+      Array.from({ length: Math.min(count, 20) }, (_, index) => ({ index, key: getItemKey(index), start: index * 64 })),
     measureElement: () => {},
   }),
 }));

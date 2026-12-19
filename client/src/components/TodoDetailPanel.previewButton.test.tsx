@@ -15,7 +15,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router';
 import { buildBranchCommitsPath, buildTabPath } from '../pages/serverPath';
 import React from 'react';
 import type { Todo } from '@runhq/server-protocol';

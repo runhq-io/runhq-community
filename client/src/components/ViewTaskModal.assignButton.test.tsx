@@ -12,7 +12,7 @@
  */
 import { it, expect, beforeEach, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import type { Todo } from '@runhq/server-protocol';
 import {
   useTodoStore,

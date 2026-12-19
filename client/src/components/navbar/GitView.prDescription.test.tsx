@@ -61,7 +61,7 @@ vi.mock('@runhq/ui', async (importOriginal) => ({
   useAuthStore: (sel: (s: { user: { id: string } | null }) => unknown) => sel({ user: null }),
 }));
 vi.mock('../../pages/useServerHomeNav', () => ({ useServerHomeNav: () => ({ onOpenJob: vi.fn() }) }));
-vi.mock('react-router-dom', () => ({
+vi.mock('react-router', () => ({
   useNavigate: () => vi.fn(),
   useSearchParams: () => [new URLSearchParams(), vi.fn()] as const,
   useLocation: () => ({ pathname: '/', search: '', hash: '' }),

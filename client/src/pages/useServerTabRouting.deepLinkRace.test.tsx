@@ -6,7 +6,7 @@
 import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
 import { renderHook, waitFor, cleanup, act } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { BrowserRouter } from 'react-router-dom';
+import { BrowserRouter } from 'react-router';
 import { useProjectStore, useJobStore, useTabStore, useConnectionStore } from '@runhq/ui';
 
 const SERVER = 'ws_a';

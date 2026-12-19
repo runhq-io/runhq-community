@@ -10,7 +10,7 @@ const stored = (name: string): TodoAttachment => ({ filename: `stored-${name}`, 
 /** An uploader whose calls stay in flight until the test settles them, in order. */
 function manualUploader() {
   const calls: { name: string; settle: (att: TodoAttachment | null) => void; fail: (err: Error) => void }[] = [];
-  const upload = vi.fn<Parameters<AttachmentUploader>, ReturnType<AttachmentUploader>>(
+  const upload = vi.fn<AttachmentUploader>(
     (f) => new Promise((resolve, reject) => {
       calls.push({ name: f.name, settle: resolve, fail: reject });
     }),
@@ -118,7 +118,7 @@ describe('useAttachmentUploads', () => {
   });
   it("reports each file's own progress while it uploads", async () => {
     const progress: ((pct: number) => void)[] = [];
-    const upload = vi.fn<Parameters<AttachmentUploader>, ReturnType<AttachmentUploader>>(
+    const upload = vi.fn<AttachmentUploader>(
       (_f, onProgress) => new Promise(() => { progress.push(onProgress); }),
     );
     const { result } = renderHook(() => useAttachmentUploads(upload));

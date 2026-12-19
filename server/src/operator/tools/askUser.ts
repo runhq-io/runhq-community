@@ -17,8 +17,7 @@ import type {
  * Whitespace-only prompts and empty option strings are rejected here as well
  * so callers see a predictable rejection without round-tripping the DB.
  */
-const askUserSchema = z
-  .object({
+const askUserSchema = z.strictObject({
     question: z
       .string()
       .min(1, 'question must be a non-empty string')
@@ -47,8 +46,7 @@ const askUserSchema = z
       .optional(),
     multiselect: z.boolean().optional(),
     blocking: z.boolean().optional(),
-  })
-  .strict();
+  });
 
 /**
  * Operator tool definition for `ask_user` (M8 D15).
@@ -135,7 +133,7 @@ export const askUserTool: OperatorTool<AskUserArgs, AskUserResult> = {
   async execute(args, ctx, services): Promise<ToolResult> {
     const parsed = askUserSchema.safeParse(args);
     if (!parsed.success) {
-      return { ok: false, error: 'invalid_input', details: parsed.error.flatten() };
+      return { ok: false, error: 'invalid_input', details: z.flattenError(parsed.error) };
     }
     if (!services.questions) {
       return {
