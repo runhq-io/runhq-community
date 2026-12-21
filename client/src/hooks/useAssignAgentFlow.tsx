@@ -7,11 +7,16 @@
  * the project can branch. So "Start job" starts it, and the task's channel is
  * refetched so that shows without waiting for a socket round-trip.
  *
+ * The coder (Claude Code or Codex, and its model) is the caller's pick when it
+ * makes one (the task header's Start job menu), else the one New job would open
+ * on — the person's last pick — so a one-click start never silently runs a
+ * different coder than the person last chose.
+ *
  * Every surface that can start a task's job shares this, so they can't drift.
  */
 import { useCallback, useMemo, useRef } from 'react';
-import type { Todo } from '@runhq/server-protocol';
-import { useJobStore, useProjectStore } from '@runhq/ui';
+import type { NewJobCoderChoice, Todo } from '@runhq/server-protocol';
+import { rememberedCoderPick, useJobStore, useProjectStore } from '@runhq/ui';
 import { useTodoStore } from '../stores/todoStore';
 import { useProjectGithubLinked } from './useProjectGithubLinked';
 import { useDefaultTaskUseWorktree } from './useDefaultTaskUseWorktree';
@@ -20,6 +25,8 @@ import { openProjectGithubSettings } from '../lib/openProjectGithubSettings';
 /** How a task's job starts beyond its agent: with the member's own browser; only they instruct it. */
 export interface JobStartOptions {
   remoteBrowser?: boolean;
+  /** The coder and model to run. Omitted: the person's remembered pick (New job's). */
+  coder?: NewJobCoderChoice;
 }
 
 export interface AssignAgentFlow {
@@ -90,7 +97,15 @@ export function useAssignAgentFlow({
         // and the workspace's own cron tick started the job later. Recurring work
         // is an AGENT CHAT automation now — it is held in the cloud and wakes this
         // machine, which a tick on a suspended box could never do.
-        await createJob({ projectId, todoId, createBranch: branch, command, ...(opts?.remoteBrowser ? { remoteBrowser: true } : {}) });
+        const coder = opts?.coder ?? await rememberedCoderPick();
+        await createJob({
+          projectId,
+          todoId,
+          createBranch: branch,
+          command,
+          ...(opts?.remoteBrowser ? { remoteBrowser: true } : {}),
+          ...(coder ? { coder } : {}),
+        });
         await refetchTaskChannel(todoId);
       } finally {
         starting.current.delete(todoId);

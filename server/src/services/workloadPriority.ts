@@ -56,9 +56,22 @@
  * A deploy still yields to the server (half of ONE server task's weight for
  * all deploy work together), and, being work-conserving, costs jobs nothing
  * while no deploy runs.
+ *
+ * ## Work started by work keeps its class
+ *
+ * A class ranks work against the server, so it is given where the server (root
+ * group, nice 0) starts work. A process already running in a class — a deploy's
+ * test suite exercising code that launches workloads, a server run from a job's
+ * terminal — is not the server: what it launches is part of its own work, and
+ * stays in its class ({@link WorkloadPriorityHost.current}). Re-classing it
+ * would move a deploy's children out of `runhq-deploys` into the jobs' shared
+ * group and stack a second `nice` on top (a deploy suite at 5 put its readings
+ * at 15, a job's at 19), so they wait behind every job on the box — and it
+ * would let a job promote what it starts into the deploy class.
  */
 
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { principalFromEnv, type Principal } from './principals/Principal.js';
 import { currentIsolation, noteUnisolatedLaunch } from './principals/isolationRegistry.js';
@@ -111,6 +124,8 @@ export interface WorkloadPriorityIo {
   readFile(path: string): string;
   writeFile(path: string, data: string): void;
   mkdir(path: string): void;
+  /** This process's own niceness. */
+  niceness(): number;
 }
 
 const nodeIo: WorkloadPriorityIo = {
@@ -126,6 +141,7 @@ const nodeIo: WorkloadPriorityIo = {
   readFile: (p) => fs.readFileSync(p, 'utf8'),
   writeFile: (p, data) => fs.writeFileSync(p, data),
   mkdir: (p) => fs.mkdirSync(p, { recursive: true }),
+  niceness: () => os.getPriority(),
 };
 
 export interface WorkloadLaunch {
@@ -161,6 +177,12 @@ export interface WorkloadPriorityHost {
   joinPaths: Record<WorkloadPriority, string | null>;
   sh: string | null;
   nice: string | null;
+  /**
+   * The class this process itself already runs in, or null for the server
+   * (root group, nice 0). Launches from inside a class keep it: see "Work
+   * started by work keeps its class" above.
+   */
+  current: WorkloadPriority | null;
 }
 
 const NO_GROUPS: Record<WorkloadPriority, string | null> = { workload: null, deploy: null };
@@ -211,12 +233,54 @@ export function detectWorkloadPriorityHost(
   io: WorkloadPriorityIo = nodeIo,
   platform: NodeJS.Platform = process.platform,
 ): WorkloadPriorityHost {
-  if (platform === 'win32') return { joinPaths: { ...NO_GROUPS }, sh: null, nice: null };
+  if (platform === 'win32') return { joinPaths: { ...NO_GROUPS }, sh: null, nice: null, current: null };
   const sh = SH_CANDIDATES.find((p) => io.isExecutable(p)) ?? null;
   const nice = NICE_CANDIDATES.find((p) => io.isExecutable(p)) ?? null;
   // Joining needs the wrapper shell; without one a group would never fill.
   const joinPaths = sh && platform === 'linux' ? ensurePriorityGroups(io) : { ...NO_GROUPS };
-  return { joinPaths, sh, nice };
+  return { joinPaths, sh, nice, current: currentClass(io, joinPaths, platform) };
+}
+
+/**
+ * The class this process already runs in. Where the classes have CPU groups,
+ * the group it is in says so; where they do not, `nice` is all a class is, so
+ * a process niced at least as far as a class runs in the lowest such class.
+ */
+function currentClass(
+  io: WorkloadPriorityIo,
+  joinPaths: Record<WorkloadPriority, string | null>,
+  platform: NodeJS.Platform,
+): WorkloadPriority | null {
+  if (PRIORITIES.some((p) => joinPaths[p])) {
+    const group = platform === 'linux' ? cpuGroupOfSelf(io) : null;
+    // The groups are siblings under the hierarchy's root; a container without
+    // its own cgroup namespace sees that root under its own path.
+    const leaf = group?.split('/').pop();
+    return PRIORITIES.find((p) => joinPaths[p] && PRIORITY_CLASSES[p].group === leaf) ?? null;
+  }
+  let niceness: number;
+  try {
+    niceness = io.niceness();
+  } catch {
+    return null;
+  }
+  const niced = PRIORITIES.filter((p) => niceness >= PRIORITY_CLASSES[p].niceness);
+  return niced.sort((a, b) => PRIORITY_CLASSES[b].niceness - PRIORITY_CLASSES[a].niceness)[0] ?? null;
+}
+
+/** This process's cpu cgroup path (the v1 `cpu` controller's, else the v2 unified one), or null. */
+function cpuGroupOfSelf(io: WorkloadPriorityIo): string | null {
+  let lines: string[];
+  try {
+    lines = io.readFile('/proc/self/cgroup').split('\n');
+  } catch {
+    return null;
+  }
+  const entries = lines.map((l) => l.split(':')).filter((f) => f.length >= 3);
+  const v1 = entries.find(([, controllers]) => controllers.split(',').includes('cpu'));
+  const v2 = entries.find(([id, controllers]) => id === '0' && controllers === '');
+  const entry = v1 ?? v2;
+  return entry ? entry.slice(2).join(':') : null;
 }
 
 /**
@@ -252,6 +316,8 @@ export function workloadLaunch(
   priority: WorkloadPriority = 'workload',
 ): WorkloadLaunch {
   const unwrapped = { command, args: [...args], env };
+  // Already in a class: the launch inherits its group and niceness by fork.
+  if (host.current) return unwrapped;
   const joinPath = host.joinPaths[priority];
   if (!host.nice && !joinPath) return unwrapped;
   const executable = resolveExecutable(io, command, pathEnv);
@@ -300,8 +366,9 @@ export function asWorkload(
       principal: options.principal ?? principalFromEnv(env),
       joinCgroups: options.joinCgroups,
       cwd: options.cwd,
-      workloadJoinPath: host.joinPaths[priority],
-      niceness: PRIORITY_CLASSES[priority].niceness,
+      // Already in a class, the wrapper (our child) inherits it: join nothing, add no niceness.
+      workloadJoinPath: host.current ? null : host.joinPaths[priority],
+      niceness: host.current ? 0 : PRIORITY_CLASSES[priority].niceness,
       passSecrets: options.passSecrets,
     });
   }

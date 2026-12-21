@@ -12,6 +12,7 @@ describe('DIST SYNC CHECK - cloudApiUrl fallback', () => {
   const distServerPath = join(__dirname, '../dist/server.js');
   const srcServerPath = join(__dirname, 'server.ts');
   const srcCommunityEntryPath = join(__dirname, 'main.community.ts');
+  const srcLoadEnvPath = join(__dirname, 'loadEnv.ts');
 
   it('src/server.ts should have cloudApiUrl fallback', () => {
     const srcContent = readFileSync(srcServerPath, 'utf-8');
@@ -25,8 +26,19 @@ describe('DIST SYNC CHECK - cloudApiUrl fallback', () => {
     ).toBe(true);
   });
 
-  // Each composition root loads the .env files (serverMain.ts loadEnvFiles) before anything reads the config. The
-  // Community entry's is checked here; the cloud entry's (index.ts) in ee/cloudEntry.test.ts.
+  it('src/loadEnv.ts should load .env with dotenv', () => {
+    const srcContent = readFileSync(srcLoadEnvPath, 'utf-8');
+
+    const hasDotenvImport = srcContent.includes("import dotenv from 'dotenv'");
+    const hasDotenvConfig = srcContent.includes('dotenv.config');
+
+    expect(hasDotenvImport, 'src/loadEnv.ts should import dotenv').toBe(true);
+    expect(hasDotenvConfig, 'src/loadEnv.ts should call dotenv.config').toBe(true);
+  });
+
+  // Each composition root loads the .env files (loadEnv.ts loadEnvFiles) before anything reads the config. The
+  // Community entry's is checked here; the cloud entry's (index.ts, and its error monitoring, ee/instrument.ts) in
+  // ee/cloudEntry.test.ts.
   it('src/main.community.ts loads the .env files and runs the shared server main', () => {
     const srcContent = readFileSync(srcCommunityEntryPath, 'utf-8');
     expect(srcContent, 'src/main.community.ts should call loadEnvFiles()').toContain('loadEnvFiles();');

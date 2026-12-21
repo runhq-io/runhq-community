@@ -31,6 +31,7 @@
  * Server-agnostic: nothing here needs a workspace connection.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties } from 'react';
+import { useOnScreenPoll } from '@/hooks/useOnScreenPoll';
 import { Link, useNavigate } from 'react-router';
 import {
   EyeOff,
@@ -297,16 +298,15 @@ export function DashboardPage() {
     }
   }, []);
 
-  useEffect(() => {
-    void loadDashboard();
-    const timer = window.setInterval(() => void loadDashboard(true), REFRESH_MS);
-    const onFocus = () => void loadDashboard(true);
-    window.addEventListener('focus', onFocus);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener('focus', onFocus);
-    };
+  // The first load shows its spinner; the rest refresh in place, and only
+  // while this copy of the app is on screen (it re-reads the moment it is).
+  const loadedOnce = useRef(false);
+  const pollDashboard = useCallback(async () => {
+    const silent = loadedOnce.current;
+    loadedOnce.current = true;
+    await loadDashboard(silent);
   }, [loadDashboard]);
+  useOnScreenPoll(pollDashboard, REFRESH_MS);
 
   useEffect(() => {
     pinsRef.current = dashboard?.projects ?? [];

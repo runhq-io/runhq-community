@@ -34,6 +34,7 @@ import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, WebSocket } from 'ws';
 import { IP_NOT_ALLOWED, IP_NOT_ALLOWED_CLOSE_CODE, type IpNotAllowedBody } from '@runhq/server-protocol';
+import { isPreviewSocketHost } from '../http/preview-host.js';
 import { networkContextOf, type AuthNetworkContext } from '../auth/clientIp.js';
 import { refuseUpgrade } from '../auth/gatedServer.js';
 import { SIGNED_OUT_ERROR, type NetworkCredential } from '../auth/accessPolicy.js';
@@ -167,7 +168,7 @@ export function attachDictationSocket(deps: DictationSocketDeps): void {
     const onCloud = url.pathname === DICTATION_CLOUD_SOCKET_PATH;
     const relay = relays.get(url.pathname);
     if (url.pathname !== DICTATION_SOCKET_PATH && !relay && !onCloud) return;
-    if (deps.previewDomain && host.split(':')[0].endsWith(`.${deps.previewDomain}`)) return;
+    if (isPreviewSocketHost(host, deps.previewDomain)) return;
 
     if (relay) {
       if (!relay.verify(req)) return refuse(socket, '401 Unauthorized');

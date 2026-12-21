@@ -669,6 +669,7 @@ function createTables(db: DrizzleDb): void {
       status TEXT NOT NULL DEFAULT 'idle' CHECK (status IN ('idle', 'working', 'needs_help', 'running', 'queued', 'closing', 'completed', 'paused')),
       untrusted INTEGER NOT NULL DEFAULT 0,
       coder_launch_mode TEXT NOT NULL DEFAULT 'terminal' CHECK (coder_launch_mode IN ('chat', 'terminal')),
+      coder_model TEXT,
       status_summary TEXT,
       objective TEXT,
       result TEXT,
@@ -1141,6 +1142,8 @@ function createTables(db: DrizzleDb): void {
   // is deliberately terminal so adding the column cannot opt any row in.
   addMissingColumns('jobs', [
     { name: 'coder_launch_mode', ddl: "coder_launch_mode TEXT NOT NULL DEFAULT 'terminal' CHECK (coder_launch_mode IN ('chat', 'terminal'))" },
+    // Null on every existing job: no model chosen, the coder's default.
+    { name: 'coder_model', ddl: 'coder_model TEXT' },
   ]);
 
   // Which agent an agent chat runs on; null (every existing room) is "no

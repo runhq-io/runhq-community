@@ -161,10 +161,32 @@ describe('DictationService.openClaude', () => {
     up.opened[0].handlers.onError('refused', { status: 401 });
     up.opened[0].handlers.onClose();
     await flush();
-    up.opened[1].handlers.onError('The speech service refused the connection (HTTP 401)', { status: 401 });
+    up.opened[1].handlers.onError("Claude's speech service refused the connection (HTTP 401)", { status: 401 });
     up.opened[1].handlers.onClose();
     expect(errors).toEqual(['Claude refused the workspace sign-in for dictation. Sign in to Claude again.']);
     expect(up.opened).toHaveLength(2);
+  });
+
+  it('on the RunHQ pool, the stream is RunHQ’s relay, and a refused pool token is RunHQ’s refusal, not Claude’s', async () => {
+    const creds = new ClaudeVoiceCredentials({ refreshViaCli: vi.fn(), gateway: () => ({ token: 'rhq_inf_x', baseUrl: 'https://gateway.example.com/api/inference/anthropic' }), readFile: () => { throw new Error('ENOENT'); } });
+    const up = fakeUpstream();
+    const service = new DictationService({ claude: creds, codex: codexCreds(null).creds, openStream: up.openStream });
+    const errors: string[] = [];
+    service.openClaude({ language: 'en' }, { onReady: vi.fn(), onTranscript: vi.fn(), onError: (m) => errors.push(m), onClose: vi.fn() });
+    await flush();
+    expect(up.opened[0].options).toMatchObject({ via: 'runhq', baseUrl: 'https://gateway.example.com/api/inference/anthropic' });
+    up.opened[0].handlers.onError('refused', { status: 401 });
+    up.opened[0].handlers.onClose();
+    await flush();
+    expect(errors).toEqual(['RunHQ refused this workspace’s RunHQ pool token for dictation.']);
+  });
+
+  it('on a Claude sign-in, the stream is Claude’s own', async () => {
+    const up = fakeUpstream();
+    const service = new DictationService({ claude: claudeCreds({ accessToken: 'a', expiresAt: NOW + HOUR }).creds, codex: codexCreds(null).creds, openStream: up.openStream });
+    service.openClaude({ language: 'en' }, { onReady: vi.fn(), onTranscript: vi.fn(), onError: vi.fn(), onClose: vi.fn() });
+    await flush();
+    expect(up.opened[0].options.via).toBe('anthropic');
   });
 
   it('says so when there is no Claude sign-in', async () => {

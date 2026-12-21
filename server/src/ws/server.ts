@@ -9,6 +9,7 @@ import { isAgentChatRoom, parseAssistantCommand, parseAssistantContext, IP_NOT_A
 import type { IpNotAllowedBody } from '@runhq/server-protocol';
 import type { AuthResult } from '../auth/index.js';
 import type { AuthMode } from '../config.js';
+import { isPreviewSocketHost } from '../http/preview-host.js';
 import { networkContextOf, type AuthNetworkContext } from '../auth/clientIp.js';
 import { SIGNED_OUT_ERROR, type NetworkCredential } from '../auth/accessPolicy.js';
 import type { NetworkSessionRegistry } from '../auth/networkSessions.js';
@@ -357,8 +358,7 @@ export function createWsServer(deps: WsServerDeps): WsServer {
     // Skip preview subdomain requests — those are handled by the preview
     // WebSocket proxy (handlePreviewUpgrade) which fires in an earlier listener.
     // Without this check, both handlers write 101 to the same socket.
-    const previewDomain = deps.previewDomain;
-    if (previewDomain && host.split(':')[0].endsWith(`.${previewDomain}`)) {
+    if (isPreviewSocketHost(host, deps.previewDomain)) {
       return;
     }
 

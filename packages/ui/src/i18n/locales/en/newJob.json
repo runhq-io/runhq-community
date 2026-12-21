@@ -28,5 +28,7 @@
   "discardConfirm": "Discard",
   "discardKeep": "Keep editing",
   "save": "Save",
-  "saveFailed": "Couldn’t save the job. Your description is kept — try again."
+  "saveFailed": "Couldn’t save the job. Your description is kept — try again.",
+  "coder": "Coder",
+  "notSignedIn": "Not signed in"
 }

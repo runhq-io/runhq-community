@@ -72,6 +72,21 @@ describe('CodexLoginPanel', () => {
     expect(screen.getByText('Sign in with ChatGPT')).toBeTruthy();
   });
 
+  it('swaps a waiting code for a fresh one — a code issued before device sign-in was allowed stays refused', async () => {
+    install(SIGNED_OUT);
+    render(<CodexLoginPanel scope={{ channelId: 'chan-1' }} onSignedIn={vi.fn()} />);
+    const target = await screen.findByText('Sign in with ChatGPT');
+    await act(async () => { fireEvent.click(target); });
+    expect(screen.getByLabelText('One-time code').textContent).toBe('4OAU-UK68N');
+    api.start.mockResolvedValueOnce({ success: true, login: { phase: 'awaiting-approval', method: 'chatgpt', url: DEVICE_URL, code: 'ZX9Q-PL42M', expiresAt: Date.now() + 15 * 60_000 } });
+    await act(async () => { fireEvent.click(screen.getByText('New code')); });
+    // The waiting code is dropped first: a start alone would hand it back unchanged.
+    expect(api.cancel).toHaveBeenCalledWith('chan-1');
+    expect(api.cancel.mock.invocationCallOrder[0]).toBeLessThan(api.start.mock.invocationCallOrder[1]);
+    expect(api.start).toHaveBeenLastCalledWith('chan-1', 'chatgpt');
+    expect(screen.getByLabelText('One-time code').textContent).toBe('ZX9Q-PL42M');
+  });
+
   it('shows why a sign-in failed, in the CLI\'s words', async () => {
     install(SIGNED_OUT);
     api.start.mockResolvedValue({ success: false, login: { phase: 'failed', error: 'Error logging in with device code: device code expired' } });

@@ -217,6 +217,7 @@ export interface HttpServerDeps {
   agentOptions?: import('../assistant/AgentOptions.js').AgentOptions;
   previewCommandSetup?: import('../services/prPreview/PreviewCommandSetupService.js').PreviewCommandSetupService;
   coderKinds?: import('./routes/deps.js').RouteDeps['coderKinds'];
+  newJobCoders?: import('./routes/deps.js').RouteDeps['newJobCoders'];
   coderSandbox?: import('./routes/deps.js').RouteDeps['coderSandbox'];
   jobEnv?: import('./routes/deps.js').RouteDeps['jobEnv'];
   claudeLoginService?: import('./routes/deps.js').RouteDeps['claudeLoginService'];
@@ -385,7 +386,7 @@ export function listTerminalInstances(
 }
 
 export function createHttpServer(deps: HttpServerDeps): Hono<{ Variables: Variables }> {
-  const { config, startTime, db, auth, channelService, agentService, fileService, serverSettingsService, chatChannelService, roleService, agentRunner, serverModel, terminalManager, claudeCodeManager, codexChatManager, openclawManager, localServersService, dockerServersService, eventBus, activityMonitor, projectService, agentEntityService, todoService, taskReadService, canonicalTaskApi, jobService, jobCreator, worktreeManager, worktreeMetricsService, storageService, memberCommitActivityService, projectWorktreeRemoval, previewManager, prPreviewService, previewNotificationService, assistantStore, turnTraceStore, turnRegistry, agentOptions, previewCommandSetup, coderKinds, pushPreviewSetupProgress, channelTeardownService, jobLifecycleService, worktreeCleanup, logService, projectSecretsService, projectRepoService, deployService, github, prAuditService, prMergeRegistry, autoMergeService, baseBranchSyncRegistry, baseSyncRecheck, projectSetupService, gitCredentialSecret, onSetJobStatus, serverSecretsService, workflowSubsystem, jobAdmissionController, approvalStore, operatorService, operatorApprovalService, activeGoalService, operatorQuestionService, operatorMemoryService, agentEditorChatService, callModel, previewBootReporter, coderSandbox, jobEnv, claudeLoginService, codexLoginService, claudeAccountPool, runhqInference, dictationService, cloudDictation, autoDeployService, autoFixTestsService, deployFixLoopService, deployEnvironmentChangeLog, saveDeployEnvironments, deployAccess } = deps;
+  const { config, startTime, db, auth, channelService, agentService, fileService, serverSettingsService, chatChannelService, roleService, agentRunner, serverModel, terminalManager, claudeCodeManager, codexChatManager, openclawManager, localServersService, dockerServersService, eventBus, activityMonitor, projectService, agentEntityService, todoService, taskReadService, canonicalTaskApi, jobService, jobCreator, worktreeManager, worktreeMetricsService, storageService, memberCommitActivityService, projectWorktreeRemoval, previewManager, prPreviewService, previewNotificationService, assistantStore, turnTraceStore, turnRegistry, agentOptions, previewCommandSetup, coderKinds, newJobCoders, pushPreviewSetupProgress, channelTeardownService, jobLifecycleService, worktreeCleanup, logService, projectSecretsService, projectRepoService, deployService, github, prAuditService, prMergeRegistry, autoMergeService, baseBranchSyncRegistry, baseSyncRecheck, projectSetupService, gitCredentialSecret, onSetJobStatus, serverSecretsService, workflowSubsystem, jobAdmissionController, approvalStore, operatorService, operatorApprovalService, activeGoalService, operatorQuestionService, operatorMemoryService, agentEditorChatService, callModel, previewBootReporter, coderSandbox, jobEnv, claudeLoginService, codexLoginService, claudeAccountPool, runhqInference, dictationService, cloudDictation, autoDeployService, autoFixTestsService, deployFixLoopService, deployEnvironmentChangeLog, saveDeployEnvironments, deployAccess } = deps;
 
   // Per-project filesystem sandbox: state/allowlist CRUD + migration scanner.
   // Prefer the instances passed in by the parent (server.ts wires them
@@ -962,6 +963,7 @@ export function createHttpServer(deps: HttpServerDeps): Hono<{ Variables: Variab
     previewCommandSetup,
     coderKinds,
     ...(deps.coderGateways ? { coderGateways: deps.coderGateways } : {}),
+    newJobCoders,
     pushPreviewSetupProgress,
     channelTeardownService,
     jobLifecycleService,

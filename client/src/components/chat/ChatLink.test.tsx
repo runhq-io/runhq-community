@@ -19,6 +19,8 @@ import {
   useTabStore,
 } from '@runhq/ui';
 import { ChatMarkdown } from './ChatMarkdown';
+import { useFilesOpenRequestStore } from '../files/filesOpenRequests';
+import { buildTabPath } from '../../pages/serverPath';
 
 const JOB = 'job_ExampleJob000006';
 const SERVER = 'srv_1';
@@ -125,5 +127,20 @@ describe('a link out of this app', () => {
   it('autolinks a bare URL the same way', () => {
     renderChat('see https://github.com/runhq-io/runhq/pull/666 for the diff');
     expect(link('https://github.com/runhq-io/runhq/pull/666')!.getAttribute('target')).toBe('_blank');
+  });
+});
+
+describe('a link to a file on the workspace', () => {
+  // The format Codex is told to write: "[app.py](/abs/path/app.py:12): plain
+  // label, absolute target, with optional line number inside the target".
+  const FILE = '/home/user/projects/app/src/services/ServerService.ts';
+
+  it('opens the file in the project’s Files tab, not a page of the app', () => {
+    // The reader is on a job of the project when they click it.
+    window.history.replaceState(null, '', JOB_PATH);
+    renderChat(`[ServerService.ts](${FILE}:161)`);
+    fireEvent.click(screen.getByText('ServerService.ts'), { button: 0 });
+    expect(screen.getByTestId('location').textContent).toBe(buildTabPath(SERVER, PROJECT, 'files'));
+    expect(useFilesOpenRequestStore.getState().requests.get(PROJECT)).toMatchObject({ path: FILE, line: 161 });
   });
 });

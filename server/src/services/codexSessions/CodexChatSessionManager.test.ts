@@ -104,13 +104,11 @@ const HANG: TurnScript = () => undefined;
 
 const CATALOG = {
   models: [
-    { value: 'default', resolvedModel: 'gpt-5.6-sol', displayName: 'Default', description: 'GPT-5.6-Sol · Balanced', supportsEffort: true, supportedEffortLevels: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'] },
-    { value: 'gpt-6-astra', resolvedModel: 'gpt-6-astra', displayName: 'GPT-6-Astra', description: 'Most capable', supportsEffort: true, supportedEffortLevels: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'] },
-    { value: 'gpt-5.6-sol', resolvedModel: 'gpt-5.6-sol', displayName: 'GPT-5.6-Sol', description: 'Balanced', supportsEffort: true, supportedEffortLevels: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'] },
-    { value: 'gpt-5.5', resolvedModel: 'gpt-5.5', displayName: 'GPT-5.5', description: 'Everyday', supportsEffort: true, supportedEffortLevels: ['low', 'medium', 'high', 'xhigh'] },
+    { value: 'default', resolvedModel: 'gpt-6-astra', displayName: 'Default', description: 'GPT-6-Astra · Most capable', supportsEffort: true, supportedEffortLevels: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'], defaultEffort: 'medium' as const },
+    { value: 'gpt-6-astra', resolvedModel: 'gpt-6-astra', displayName: 'GPT-6-Astra', description: 'Most capable', supportsEffort: true, supportedEffortLevels: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'], defaultEffort: 'medium' as const },
+    { value: 'gpt-5.6-sol', resolvedModel: 'gpt-5.6-sol', displayName: 'GPT-5.6-Sol', description: 'Balanced', supportsEffort: true, supportedEffortLevels: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'], defaultEffort: 'low' as const },
+    { value: 'gpt-5.5', resolvedModel: 'gpt-5.5', displayName: 'GPT-5.5', description: 'Everyday', supportsEffort: true, supportedEffortLevels: ['low', 'medium', 'high', 'xhigh'], defaultEffort: 'high' as const },
   ],
-  defaultModel: 'gpt-5.6-sol',
-  defaultEffort: 'high' as const,
 };
 
 function harness(opts: { loggedIn?: boolean | (() => boolean); rolloutRoots?: () => string[]; catalog?: typeof CATALOG | null; config?: Partial<CodexChatSessionManagerConfig> } = {}) {
@@ -120,7 +118,7 @@ function harness(opts: { loggedIn?: boolean | (() => boolean); rolloutRoots?: ()
     spawn: codex.spawn,
     loggedIn: typeof loggedIn === 'function' ? loggedIn : () => loggedIn ?? true,
     rolloutRoots: opts.rolloutRoots ?? (() => []),
-    catalog: () => (opts.catalog === null ? { models: [], defaultModel: null, defaultEffort: null } : (opts.catalog ?? CATALOG)),
+    catalog: () => (opts.catalog === null ? { models: [] } : (opts.catalog ?? CATALOG)),
     newMessageId: (() => { let n = 0; return () => `msg-${++n}`; })(),
     tmpDir: fs.mkdtempSync(path.join(os.tmpdir(), 'codex-chat-test-')),
     idleShutdownMs: 0,
@@ -193,12 +191,14 @@ describe('CodexChatSessionManager', () => {
     // The job's env reaches codex, so the `runhq` CLI resolves the job from the chat coder.
     expect(server.spawnedWith.env).toMatchObject({ RUNHQ_JOB_ID: 'job_1' });
     expect(server.calls.map((c) => c.method)).toEqual(['initialize', 'initialized', 'thread/start', 'turn/start']);
-    expect(server.callsTo('thread/start')[0]).toEqual({ cwd: '/w', sandbox: 'danger-full-access', approvalPolicy: 'never' });
+    expect(server.callsTo('thread/start')[0]).toEqual({ cwd: '/w', sandbox: 'danger-full-access', approvalPolicy: 'never', model: 'gpt-6-astra' });
     expect(server.callsTo('turn/start')[0]).toEqual({
       threadId: THREAD,
       clientUserMessageId: 'msg-1',
       input: [{ type: 'text', text: 'ping', text_elements: [] }],
       approvalPolicy: 'never',
+      model: 'gpt-6-astra',
+      effort: 'medium',
     });
 
     // The send is drawn at once (the view's own user turn), then codex's thread is announced, then the
@@ -230,7 +230,7 @@ describe('CodexChatSessionManager', () => {
     h.manager.write(id, 'carry on');
     await h.turnsEnded(1);
     expect(h.codex.last().callsTo('thread/start')).toHaveLength(0);
-    expect(h.codex.last().callsTo('thread/resume')[0]).toEqual({ threadId: THREAD, cwd: '/w', sandbox: 'workspace-write', approvalPolicy: 'never', excludeTurns: true });
+    expect(h.codex.last().callsTo('thread/resume')[0]).toEqual({ threadId: THREAD, cwd: '/w', sandbox: 'workspace-write', approvalPolicy: 'never', model: 'gpt-6-astra', excludeTurns: true });
     expect(h.codex.turnStarts()[0].threadId).toBe(THREAD);
   });
 
@@ -409,6 +409,52 @@ describe('CodexChatSessionManager', () => {
     expect(h.last()).toMatchObject({ type: 'result', is_error: true, result: expect.stringMatching(/permission denied/) });
     expect(codex.last().callsTo('thread/start')).toHaveLength(0);
     expect(h.manager.getSession(id)).toMatchObject({ threadId: THREAD, resumed: true });
+  });
+
+  it('a thread created on another model provider goes on in a fork on the configured one — resume cannot move it', async () => {
+    // Measured, codex-cli 0.174.0: a resumed thread keeps the provider it was created on (the
+    // workspace's own ChatGPT sign-in, `openai`) after config.toml moved to the RunHQ pool (`runhq`).
+    const FORK = '01a0c90f-0000-7000-8000-0000000000f1';
+    const codex = fakeCodex();
+    h = harness({
+      config: {
+        spawn: (c, a, o) => {
+          const fake = codex.spawn(c, a, o) as FakeAppServer;
+          fake.respond('thread/resume', (params) => ({ thread: { id: params.threadId, path: '/r/old.jsonl' }, model: 'gpt-6.1-sol', modelProvider: 'openai', reasoningEffort: null }));
+          fake.respond('config/read', () => ({ config: { model_provider: 'runhq' } }));
+          fake.respond('thread/fork', () => ({ thread: { id: FORK, path: '/r/fork.jsonl' }, model: 'gpt-6.3-astra', modelProvider: 'runhq', reasoningEffort: null }));
+          return fake;
+        },
+      },
+    });
+    const pinned: string[] = [];
+    const id = h.manager.createSession('agent_1', { cwd: '/w', resumeThreadId: THREAD, model: 'gpt-6-astra', onThread: (t) => pinned.push(t) });
+    h.manager.write(id, 'hello');
+    await h.turnsEnded(1);
+    expect(codex.last().callsTo('thread/fork')[0]).toMatchObject({ threadId: THREAD, modelProvider: 'runhq', excludeTurns: true, model: 'gpt-6-astra' });
+    expect(codex.last().callsTo('thread/unsubscribe')).toContainEqual({ threadId: THREAD });
+    expect(codex.turnStarts()[0]).toMatchObject({ threadId: FORK });
+    expect(h.manager.getSession(id)).toMatchObject({ threadId: FORK });
+    expect(pinned).toEqual([FORK]);
+  });
+
+  it('a thread already on the configured provider is resumed as it is', async () => {
+    const codex = fakeCodex();
+    h = harness({
+      config: {
+        spawn: (c, a, o) => {
+          const fake = codex.spawn(c, a, o) as FakeAppServer;
+          fake.respond('thread/resume', (params) => ({ thread: { id: params.threadId, path: null }, model: 'm', modelProvider: 'runhq', reasoningEffort: null }));
+          fake.respond('config/read', () => ({ config: { model_provider: 'runhq' } }));
+          return fake;
+        },
+      },
+    });
+    const id = h.manager.createSession('agent_1', { cwd: '/w', resumeThreadId: THREAD });
+    h.manager.write(id, 'hello');
+    await h.turnsEnded(1);
+    expect(codex.last().callsTo('thread/fork')).toHaveLength(0);
+    expect(codex.turnStarts()[0]).toMatchObject({ threadId: THREAD });
   });
 
   it('a turn codex fails is reported on the turn with its own message, so the view never waits on it', async () => {
@@ -1306,11 +1352,11 @@ describe('CodexChatSessionManager', () => {
   });
 
   describe('settings — live: each turn states them', () => {
-    it('announces the CLI\'s catalog, full access, the configured effort and "never ask" as what a fresh session runs with', () => {
+    it('announces the CLI\'s catalog, full access, the recommended model\'s own effort and "never ask" as what a fresh session runs with', () => {
       const id = h.manager.createSession('agent_1', { cwd: '/w' });
-      expect(h.manager.getReplay(id)?.settings).toEqual({ model: null, permissionMode: 'danger-full-access', effort: 'high', models: CATALOG.models, approvalPolicy: 'never' });
+      expect(h.manager.getReplay(id)?.settings).toEqual({ model: null, permissionMode: 'danger-full-access', effort: 'medium', models: CATALOG.models, approvalPolicy: 'never' });
       const frame = h.manager.getReplay(id)!.events.find((e) => e.type === 'runhq:settings');
-      expect(frame).toMatchObject({ permissionMode: 'danger-full-access', effort: 'high', approvalPolicy: 'never' });
+      expect(frame).toMatchObject({ permissionMode: 'danger-full-access', effort: 'medium', approvalPolicy: 'never' });
     });
 
     it('a model, effort and approval policy changed before the first turn are what it starts with', async () => {
@@ -1327,13 +1373,30 @@ describe('CodexChatSessionManager', () => {
       expect(h.count('runhq:settings')).toBe(5);
     });
 
+    it('Default — the recommended model at its own effort — is stated on every turn: config.toml\'s pin never decides', async () => {
+      // Codex sends config.toml's `model =` / `model_reasoning_effort =` whenever a turn names none; those are the
+      // CLI's leftovers from interactive use (the dev box pinned gpt-6.1-sol at low), not this conversation's Default.
+      const id = h.manager.createSession('agent_1', { cwd: '/w' });
+      h.manager.write(id, 'one');
+      await h.turnsEnded(1);
+      h.manager.write(id, 'two');
+      await h.turnsEnded(2);
+      expect(h.codex.turnStarts().map((t) => [t.model, t.effort])).toEqual([['gpt-6-astra', 'medium'], ['gpt-6-astra', 'medium']]);
+    });
+
+    it('a model picked without an effort runs at that model\'s own default level', async () => {
+      const id = h.manager.createSession('agent_1', { cwd: '/w', model: 'gpt-5.6-sol' });
+      h.manager.write(id, 'one');
+      await h.turnsEnded(1);
+      expect(h.codex.turnStarts()[0]).toMatchObject({ model: 'gpt-5.6-sol', effort: 'low' });
+    });
+
     it('a changed model, effort and approval policy reach the NEXT turn of the running thread — no restart', async () => {
       const id = h.manager.createSession('agent_1', { cwd: '/w' });
       h.manager.write(id, 'one');
       await h.turnsEnded(1);
-      // Nothing was set: codex's own configuration decides.
-      expect(h.codex.turnStarts()[0]).not.toHaveProperty('model');
-      expect(h.codex.turnStarts()[0]).not.toHaveProperty('effort');
+      // Nothing was set: Default, stated.
+      expect(h.codex.turnStarts()[0]).toMatchObject({ model: 'gpt-6-astra', effort: 'medium' });
 
       await h.manager.setModel(id, 'gpt-5.5');
       await h.manager.setEffort(id, 'low');
@@ -1342,11 +1405,11 @@ describe('CodexChatSessionManager', () => {
       await h.turnsEnded(2);
       expect(h.codex.turnStarts()[1]).toMatchObject({ model: 'gpt-5.5', effort: 'low', approvalPolicy: 'untrusted' });
 
-      // Back to the default: codex keeps what a turn stated, so the default is stated by name.
+      // Back to the default: stated by name, keeping the effort set (the recommended model takes it).
       await h.manager.setModel(id, 'default');
       h.manager.write(id, 'three');
       await h.turnsEnded(3);
-      expect(h.codex.turnStarts()[2]).toMatchObject({ model: 'gpt-5.6-sol', effort: 'low' });
+      expect(h.codex.turnStarts()[2]).toMatchObject({ model: 'gpt-6-astra', effort: 'low' });
       expect(h.codex.servers).toHaveLength(1);
       expect(h.codex.last().callsTo('thread/resume')).toHaveLength(0);
     });
@@ -1379,7 +1442,7 @@ describe('CodexChatSessionManager', () => {
       await expect(h.manager.setEffort(id, 'bogus')).rejects.toThrow(/effort/);
     });
 
-    it('`default` names the configured model; an effort the new model does not take falls back to its default', async () => {
+    it('`default` is the recommended model; an effort the new model does not take falls back to that model\'s own default', async () => {
       const id = h.manager.createSession('agent_1', { cwd: '/w' });
       await h.manager.setEffort(id, 'ultra');
       const after = await h.manager.setModel(id, 'gpt-5.5');

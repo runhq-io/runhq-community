@@ -26,6 +26,15 @@ import { cloudPlugins } from './build-config/cloudPlugins';
 const protocolSource = path.resolve(__dirname, '../packages/protocol/src/index.ts');
 const protocolEeSource = path.resolve(__dirname, '../packages/protocol/src/ee/index.ts');
 
+/**
+ * The oldest browsers this bundle must run in. Vite's default (7:
+ * 'baseline-widely-available', Safari 16) is not it: the RunHQ iOS app embeds
+ * this web client in a WebView (apps/mobile WebViewPane), and an iOS WebView is
+ * that iPhone's own Safari — the app supports iOS 15.1 (Expo SDK 54's floor),
+ * so Safari 15. The rest is Vite 7's baseline; RunHQ desktop is current Chromium.
+ */
+export const BUILD_TARGET = ['chrome107', 'edge107', 'firefox104', 'safari15'];
+
 export default defineConfig(async ({ command, mode }) => {
   // Which RunHQ this build is (build-config/edition.ts). Community has no
   // RunHQ cloud: no cloud env files, no SDK tag, no Google tag, the paid
@@ -48,7 +57,7 @@ export default defineConfig(async ({ command, mode }) => {
   const runhqSdkTag = community ? null : runhqSdkScriptTag(runhqSdk);
   // Community swaps the cloud's modules for its stubs; the cloud adds its own
   // plugins (build-config/cloudPlugins.ts: its Google tag, for the property its
-  // .env.production names; none: no tag). Community has no telemetry: no tag,
+  // .env.production names, none: no tag; its error-monitoring release). Community has no telemetry: no tag,
   // whatever the environment says.
   // In the private tree a Community build also takes the export's overlay
   // (Community's edition registry); the public tree already is it.
@@ -102,6 +111,7 @@ export default defineConfig(async ({ command, mode }) => {
       dedupe: ['react', 'react-dom', 'zustand'],
     },
     build: {
+      target: BUILD_TARGET,
       // Community: its own output, served by the workspace server (dist-community/).
       ...(community ? { outDir: 'dist-community' } : {}),
       rollupOptions: {
@@ -140,6 +150,8 @@ export default defineConfig(async ({ command, mode }) => {
         // capture `/api/server-settings`; `/api/invite` would capture
         // `/api/invite-links`). The entries below are collision-checked.
         '/api/auth':              { target: consoleTarget, changeOrigin: true, secure: false },
+        // The sign-up funnel's beacons (lib/signupAttribution.ts: signup_started, signup_failed).
+        '/api/funnel':            { target: consoleTarget, changeOrigin: true, secure: false },
         '/api/widget':            { target: consoleTarget, changeOrigin: true, secure: false },
         '/api/mfa':               { target: consoleTarget, changeOrigin: true, secure: false },
         '/api/passkey':           { target: consoleTarget, changeOrigin: true, secure: false },

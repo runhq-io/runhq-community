@@ -57,7 +57,7 @@ export type JobCodexOpenResult =
   | { busy: string };
 
 export interface JobCodexSessionDeps {
-  jobs: { get(id: string): { coderLaunchMode?: string | null } | null | undefined };
+  jobs: { get(id: string): { coderLaunchMode?: string | null; coderModel?: string | null } | null | undefined };
   manager: CodexChatSessionManager;
   events: { emit(event: 'instance:created', agentId: string, instance: unknown): unknown };
   /** The task↔thread store the PTY kickoff uses — one answer for both surfaces. */
@@ -186,7 +186,10 @@ export class JobCodexSessionService {
         confinement: this.deps.confinement?.(args.jobId, args.agentId) ?? undefined,
         sandbox: args.sandbox,
         effort: args.effort,
-        model: args.model,
+        // The model picked in New job, for the thread's first turn and after
+        // a resume alike: every turn states its model (CodexChatSessionManager
+        // turnOverrides), so a resume that named none would state Default.
+        model: args.model ?? this.deps.jobs.get(args.jobId)?.coderModel ?? undefined,
         // The thread codex mints is the task's from its first word.
         onThread: (id) => { this.deps.sessions.pin(args.taskId, id); },
         // …and stops being the task's when codex refused its first turn for

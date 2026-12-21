@@ -5,7 +5,7 @@
  * differently depending on which server is on screen.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { useServerStore, type CloudServer } from '@runhq/ui';
+import { useAuthStore, useServerStore, type CloudServer } from '@runhq/ui';
 
 vi.mock('@/lib/serversApi', () => ({ saveServerOrder: vi.fn(async () => undefined) }));
 import { saveServerOrder } from '@/lib/serversApi';
@@ -37,6 +37,22 @@ beforeEach(async () => {
 afterEach(() => { stop(); otherCopy.close(); getServers.mockReset(); vi.mocked(saveServerOrder).mockClear(); });
 
 describe('server list across copies of the app', () => {
+  it('only hands the initial rail to the same account, without server credentials', async () => {
+    const previous = useAuthStore.getState().user;
+    useAuthStore.setState({ user: { id: 'member' } } as never);
+    (window as any).runhqDesktop = { kind: 'electron', servers: { isForeground: async () => true } };
+    try {
+      useServerStore.setState({ cloudServers: new Map([['one', { id: 'one', name: 'One', serverToken: 'private' }]]) });
+      otherCopy.postMessage({ kind: 'request-rail', userId: 'other' });
+      otherCopy.postMessage({ kind: 'request-rail', userId: 'member' });
+      await vi.waitFor(() => expect(heard).toHaveLength(1));
+      expect(heard[0]).toMatchObject({ kind: 'initial-rail', userId: 'member', snapshot: { readAt: 0 } });
+      expect(heard[0].snapshot.servers).toEqual([{ id: 'one', name: 'One' }]);
+    } finally {
+      useAuthStore.setState({ user: previous });
+    }
+  });
+
   it('REPRO: an icon another copy read from the API shows in this one', async () => {
     // The member set the icon in the copy showing another server; that copy re-read the list.
     otherCopy.postMessage({

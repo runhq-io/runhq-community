@@ -2005,6 +2005,12 @@ export interface Job {
    * system-created, and otherwise unsnapshotted jobs are `terminal`.
    */
   coderLaunchMode: CoderLaunchMode;
+  /**
+   * The model its starter chose for the job's coder (`opus`, `gpt-6-astra`, …);
+   * null for the coder's own default. Its first conversation starts on it; from
+   * then on the conversation keeps its own (a model switched in the chat holds).
+   */
+  coderModel?: string | null;
   statusSummary?: string | null;
   objective?: string | null;
   result?: string | null;
@@ -2308,6 +2314,14 @@ export interface CreateJobInput {
   untrusted?: boolean; // default false; set from isUntrustedTodoSource(todo.sourceType)
   /** Where the coder runs. Server-owned: {@link DEFAULT_CODER_LAUNCH_MODE} unless the launch types the coder into a PTY. */
   coderLaunchMode?: CoderLaunchMode;
+  /** See {@link Job.coderModel}. Set by the server from the request's {@link NewJobCoderChoice}. */
+  coderModel?: string | null;
+  /**
+   * The coder and model the person picked in New job. Only for a job with no
+   * agent of its own (no `agentId`): such a job runs the built-in coder, and
+   * this says which. Omitted: Claude Code on its default model.
+   */
+  coder?: NewJobCoderChoice;
   /** The tool starting the job, when one is (see {@link Job.origin}). Defaults to the task's own origin. */
   origin?: ToolId | null;
   /**
@@ -2328,6 +2342,28 @@ export function workOriginOf(value: unknown): ToolId | null {
 }
 
 export type CoderLaunchMode = 'chat' | 'terminal';
+
+/** A New job coder pick: which coder CLI, and which of its models (null: the coder's default). */
+export interface NewJobCoderChoice {
+  kind: 'claude' | 'codex';
+  model: string | null;
+}
+
+/** One coder New job offers, with the models its CLI lists for this workspace's account. */
+export interface NewJobCoderOption {
+  kind: 'claude' | 'codex';
+  label: string;
+  /** Signed in (its own account, or the RunHQ pool). */
+  loggedIn: boolean;
+  /** As the CLI lists them; `value` is what is sent back. Empty: the CLI has not reported any yet. */
+  models: Array<{ value: string; displayName: string; description: string }>;
+}
+
+/** `GET /api/jobs/coder-options`: what New job offers, and the caller's last pick (null: never picked). */
+export interface NewJobCoderOptions {
+  coders: NewJobCoderOption[];
+  last: NewJobCoderChoice | null;
+}
 
 /**
  * Where every job runs its coder — a person's, a widget ticket's, a cron's, a

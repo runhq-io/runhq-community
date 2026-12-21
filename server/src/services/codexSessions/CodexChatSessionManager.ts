@@ -131,7 +131,7 @@ import { conversationOutlines, type ConversationOutlineRead } from '../conversat
 import type { TranscriptArchivePage } from '../claudeSessions/transcriptArchive.js';
 import type { ClaudeArchiveRead } from '../ClaudeCodeSessionManager.js';
 import { codexHomeFor } from './CodexLoginService.js';
-import { defaultEffortFor, readCodexModelCatalog, type CodexModelCatalog } from './codexModelCatalog.js';
+import { defaultEffortFor, readCodexModelCatalog, resolvedModelOf, type CodexModelCatalog } from './codexModelCatalog.js';
 import { isCodexEffortLevel, isCodexSandboxMode, type CodexEffortLevel, type CodexSandboxMode } from '@runhq/server-protocol';
 import type { ClaudeModelOption } from '../claudeSessions/sessionSettings.js';
 import type { CoderConfinement } from '../coderSandbox.js';
@@ -421,9 +421,6 @@ interface CodexSession {
   sandbox: CodexSandboxMode;
   effort: CodexEffortLevel | null;
   approvalPolicy: CodexApprovalPolicy;
-  /** A model or effort was stated to codex on a turn: clearing it must be stated too (it holds for later turns). */
-  statedModel: boolean;
-  statedEffort: boolean;
   env: Record<string, string>;
   /** `-c` overrides the process starts with (`CreateCodexSessionOptions.configOverrides`). */
   configOverrides: string[];
@@ -605,8 +602,6 @@ export class CodexChatSessionManager extends EventEmitter {
       sandbox: 'danger-full-access',
       effort: null,
       approvalPolicy: 'never',
-      statedModel: false,
-      statedEffort: false,
       env: {},
       configOverrides: [],
       modelGateway: false,
@@ -1126,7 +1121,7 @@ export class CodexChatSessionManager extends EventEmitter {
     return this.settingsOf(session);
   }
 
-  /** The model, by catalog slug (`default` = the CLI's configured model). Applies from the next message. */
+  /** The model, by catalog slug (`default` = the account's recommended model). Applies from the next message. */
   async setModel(instanceId: string, model: string): Promise<CodexSessionSettings> {
     const session = this.live(instanceId);
     const catalog = this.catalog();
@@ -1159,7 +1154,7 @@ export class CodexChatSessionManager extends EventEmitter {
   }
 
   private effortLevelsFor(catalog: CodexModelCatalog, model: string | null): string[] {
-    const slug = model ?? catalog.models.find((m) => m.value === 'default')?.resolvedModel ?? null;
+    const slug = resolvedModelOf(catalog, model);
     return (slug ? catalog.models.find((m) => m.value === slug)?.supportedEffortLevels : undefined) ?? [];
   }
 
@@ -1579,25 +1574,26 @@ export class CodexChatSessionManager extends EventEmitter {
   }
 
   /**
-   * The model and effort to state on a turn. Codex keeps what a turn states
-   * for the turns after it, so one that was stated and is now back to "the
-   * default" is stated as the default; one never stated is left to codex's
-   * own configuration.
+   * The model and effort to state on a turn: always both, as the chip shows
+   * them. A turn that names none runs on whatever `config.toml` pins — the
+   * CLI's own leftover from interactive use, not this conversation's Default
+   * (codexModelCatalog.ts) — so nothing is left to it. While the catalog is
+   * unknown only an explicit pick can be stated.
    */
   private turnOverrides(session: CodexSession): { model?: string; effort?: string } {
+    const catalog = this.catalog();
     const out: { model?: string; effort?: string } = {};
-    const catalog = session.model === null || session.effort === null ? this.catalog() : null;
-    const model = session.model ?? (session.statedModel ? catalog?.models.find((m) => m.value === 'default')?.resolvedModel ?? null : null);
-    if (model) {
-      out.model = model;
-      session.statedModel = true;
-    }
-    const effort = session.effort ?? (session.statedEffort && catalog ? defaultEffortFor(catalog, session.model) : null);
-    if (effort) {
-      out.effort = effort;
-      session.statedEffort = true;
-    }
+    const model = resolvedModelOf(catalog, session.model);
+    if (model) out.model = model;
+    const effort = session.effort ?? defaultEffortFor(catalog, session.model);
+    if (effort) out.effort = effort;
     return out;
+  }
+
+  /** The model a thread opens or resumes on: the one its turns will state (turnOverrides). */
+  private threadModel(session: CodexSession): { model?: string } {
+    const model = resolvedModelOf(this.catalog(), session.model);
+    return model ? { model } : {};
   }
 
   /** The session's process, started if there is none. One start at a time. */
@@ -1705,13 +1701,13 @@ export class CodexChatSessionManager extends EventEmitter {
       approvalPolicy: session.approvalPolicy,
       // The job owner's browser note (services/coder/jobNote.ts).
       ...(session.env[JOB_NOTE_ENV] ? { developerInstructions: session.env[JOB_NOTE_ENV] } : {}),
-      ...(session.model ? { model: session.model } : {}),
+      ...this.threadModel(session),
     };
-    if (session.model) session.statedModel = true;
     let opened: CodexThreadOpened | null = null;
     if (session.threadId) {
       try {
         opened = await server.request<CodexThreadOpened>('thread/resume', { threadId: session.threadId, ...settings, excludeTurns: true }, { timeoutMs: this.requestTimeoutMs });
+        opened = await this.ontoConfiguredProvider(session, server, opened, settings);
       } catch (err) {
         if (!(err instanceof CodexRpcError) || this.rolloutOf(session) !== null) throw err;
         session.threadId = null;
@@ -1729,6 +1725,49 @@ export class CodexChatSessionManager extends EventEmitter {
     }
     session.rolloutPath = opened.thread.path ?? null;
     session.loaded = { sandbox };
+  }
+
+  /**
+   * A resumed thread runs on the model provider it was CREATED on, whatever
+   * config.toml says now, and Codex refuses to change it on resume (measured,
+   * codex-cli 0.174.0: "Cannot change this thread's model provider from `a`
+   * to `b` on resume"). So a conversation begun on the workspace's own
+   * ChatGPT sign-in stayed there after Codex moved onto the RunHQ pool — or
+   * the other way round. A fork may name the provider and keeps every turn:
+   * the conversation goes on in a fork on the provider Codex is configured
+   * for, and the task is pinned to the fork (`onThread`).
+   */
+  private async ontoConfiguredProvider(
+    session: CodexSession,
+    server: CodexAppServer,
+    opened: CodexThreadOpened,
+    settings: Record<string, unknown>,
+  ): Promise<CodexThreadOpened> {
+    const recorded = opened.modelProvider;
+    const from = session.threadId;
+    if (!recorded || !from) return opened;
+    let configured: string;
+    try {
+      const read = await server.request<{ config?: { model_provider?: string | null } }>('config/read', { cwd: session.cwd }, { timeoutMs: this.requestTimeoutMs });
+      // Unset is Codex's built-in provider.
+      configured = read.config?.model_provider || 'openai';
+    } catch (err) {
+      // A CLI that cannot say what it is configured for keeps the thread where it is.
+      if (err instanceof CodexRpcError) return opened;
+      throw err;
+    }
+    if (configured === recorded) return opened;
+    const forked = await server.request<CodexThreadOpened>(
+      'thread/fork',
+      { threadId: from, ...settings, modelProvider: configured, excludeTurns: true },
+      { timeoutMs: this.requestTimeoutMs },
+    );
+    await server.request('thread/unsubscribe', { threadId: from }, { timeoutMs: this.requestTimeoutMs }).catch(() => undefined);
+    console.log(`[Codex] thread ${from} was on model provider \`${recorded}\`; continuing in fork ${forked.thread.id} on \`${configured}\``);
+    session.threadId = forked.thread.id;
+    this.pushSession(session);
+    session.onThread?.(forked.thread.id);
+    return forked;
   }
 
   /**

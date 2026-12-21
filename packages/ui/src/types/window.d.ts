@@ -47,6 +47,8 @@ import type {
   WorktreeCleanupVerdict,
   ClientDiagnosticReport,
   JobCoderSwitchResult,
+  NewJobCoderChoice,
+  NewJobCoderOptions,
 } from '@runhq/server-protocol';
 import type { DictationChoice, DictationEngines, DictationCloudEngine } from '@runhq/server-protocol';
 import type { OpenPrResult, PendingOwnershipTransfer, OwnershipTransferInfo, OwnershipTransferErrorCode, TierChangeDisk } from '../api/serverApi';
@@ -452,7 +454,7 @@ declare global {
          */
         listOrThrow: (filters?: { projectId?: string; agentId?: string; active?: boolean; serverId?: string }) => Promise<Job[]>;
         get: (jobId: string) => Promise<Job | null>;
-        create: (data: { agentId: string; projectId: string; todoId?: string; name?: string; createBranch?: boolean; allocatePreview?: boolean }) => Promise<Job | null>;
+        create: (data: { agentId?: string; projectId: string; todoId?: string; name?: string; createBranch?: boolean; allocatePreview?: boolean; coder?: NewJobCoderChoice }) => Promise<Job | null>;
         rename: (jobId: string, name: string) => Promise<Job | null>;
         /** Re-name the job from what it has been doing lately; the renamed job, or why it could not be named. */
         generateName: (jobId: string) => Promise<{ job: Job } | { error: string }>;
@@ -505,6 +507,8 @@ declare global {
         openPr: (jobId: string, confirm?: { commitMessage?: string }) => Promise<OpenPrResult | null>;
         /** Say something to a job's coder; resumes one that is not running. See serverApi.jobs.sendMessage. */
         sendMessage: (jobId: string, text: string) => Promise<{ dispatched: boolean; jobId: string; channelId: string } | { error: string } | null>;
+        /** What New job offers for the coder, and the caller's last pick. See serverApi.jobs.coderOptions. */
+        coderOptions: () => Promise<NewJobCoderOptions | null>;
         /** Switch the job's coder (Claude Code ⇄ Codex) in place. See serverApi.jobs.switchCoder. */
         switchCoder: (jobId: string, kind: 'claude' | 'codex') => Promise<({ job: Job } & JobCoderSwitchResult) | { error: string; code?: string } | null>;
         getBranchWorkState: (jobId: string) => Promise<BranchWorkState | null>;

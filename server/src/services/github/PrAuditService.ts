@@ -44,7 +44,7 @@ export interface PrAuditServiceDeps {
   db: DrizzleDb;
   projectService: ProjectService;
   /** GitHub access for the audited PRs (any edition's `GitHubCredentials`). */
-  github: Pick<GitHubCredentials, 'listPullRequests' | 'getPullRequestDiff'>;
+  github: Pick<GitHubCredentials, 'listPullRequests' | 'getPullRequest' | 'getPullRequestDiff'>;
   /**
    * Produces the review — CLI (default) or the Claude API. Resolved PER AUDIT,
    * not once at construction, so an owner switching the engine in Server Settings
@@ -495,11 +495,12 @@ export class PrAuditService {
     let pr: RepoPullRequest | undefined;
     let current: string | null = null;
     try {
-      const pulls = await this.deps.github.listPullRequests(linkRepoRef(link), 'open');
-      pr = pulls.find((p) => p.number === prNumber);
-      // No open PR (merged / closed) → there is nothing left to re-audit. That is a
-      // settled answer, not a failure: drop the demand.
-      if (!pr) { this.rerunWhenSettled.delete(key); return; }
+      // The one PR by number — a single GitHub read, not a listing of the repo's PRs.
+      const found = await this.findPullRequest(linkRepoRef(link), prNumber);
+      // No such PR, or no longer open (merged / closed) → there is nothing left to
+      // re-audit. That is a settled answer, not a failure: drop the demand.
+      if (!found || found.state !== 'open') { this.rerunWhenSettled.delete(key); return; }
+      pr = found;
       current = await this.resolveHead(projectId, pr);
       if (!current) throw new Error(`could not resolve the head of ${pr.headRef}`);
     } catch (err) {
@@ -764,11 +765,21 @@ export class PrAuditService {
       .run();
   }
 
+  /** The PR numbered `prNumber`, or null when the repo has none (GitHub's 404); every other failure throws. */
+  private async findPullRequest(repo: RepoRef, prNumber: number): Promise<RepoPullRequest | null> {
+    try {
+      return await this.deps.github.getPullRequest(repo, prNumber);
+    } catch (err) {
+      if ((err as { status?: number })?.status === 404) return null;
+      throw err;
+    }
+  }
+
   private async execute(audit: PrAudit, engine: AuditEngine, repo: RepoRef): Promise<void> {
     try {
-      // 'all' so a just-merged/closed PR can still be audited on demand.
-      const pulls = await this.deps.github.listPullRequests(repo, 'all');
-      const pr = pulls.find((p) => p.number === audit.prNumber);
+      // Fetched by number in any state, so a just-merged/closed PR can still be
+      // audited on demand — one GitHub read, not a listing of the repo's PRs.
+      const pr = await this.findPullRequest(repo, audit.prNumber);
       if (!pr) throw new Error(`Pull request #${audit.prNumber} not found`);
 
       // Pin the head BEFORE the diff fetch and the (up to 2-minute) model call.

@@ -134,6 +134,13 @@ export interface AccountLogin<Status, Phase, Method> {
   /** Resolves true when the code went through (the input can be cleared). */
   submitCode(code: string): Promise<boolean>;
   cancel(): Promise<void>;
+  /**
+   * Drop the code that is waiting and get a fresh one. A start while a code
+   * waits hands back that same code, and a code issued before the account
+   * allowed device sign-in stays refused after it does — OpenAI's page then
+   * says to run the sign-in "again", which only a new code satisfies.
+   */
+  newCode(): Promise<void>;
   signOut(): Promise<void>;
   /** Ask again who is signed in. */
   refresh(): Promise<void>;
@@ -255,6 +262,18 @@ export function useAccountLogin<Status extends { loggedIn: boolean }, Phase exte
     if (res.login) setLogin(res.login);
   }, [adapter]);
 
+  const newCode = useCallback(async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const dropped = await adapter.cancel();
+      if (dropped.login) setLogin(dropped.login);
+      absorb(await adapter.start(method), 'Could not start the sign-in');
+    } finally {
+      setBusy(false);
+    }
+  }, [adapter, method, absorb]);
+
   const signOut = useCallback(async () => {
     setSignOutPhase('busy');
     setError(null);
@@ -286,6 +305,7 @@ export function useAccountLogin<Status extends { loggedIn: boolean }, Phase exte
     start,
     submitCode,
     cancel,
+    newCode,
     signOut,
     refresh,
     reason: signInReason(status, unavailable, mode === 'switch'),

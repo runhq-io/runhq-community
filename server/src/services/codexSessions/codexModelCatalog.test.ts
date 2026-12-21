@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { defaultEffortFor, readCodexModelCatalog } from './codexModelCatalog.js';
+import { defaultEffortFor, readCodexModelCatalog, resolvedModelOf } from './codexModelCatalog.js';
 
 function home(files: Record<string, string>): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-home-'));
@@ -19,31 +19,49 @@ const cache = JSON.stringify({
 });
 
 describe('readCodexModelCatalog', () => {
-  it('lists the CLI\'s listed models by priority, headed by the configured default, with the effort levels each takes', () => {
-    const dir = home({ 'models_cache.json': cache, 'config.toml': 'model = "gpt-5.5"\nmodel_reasoning_effort = "high"\n\n[projects."/x"]\ntrust_level = "trusted"\n' });
-    const catalog = readCodexModelCatalog(dir);
-    expect(catalog.defaultModel).toBe('gpt-5.5');
-    expect(catalog.defaultEffort).toBe('high');
+  it('lists the CLI\'s listed models by priority, headed by Default = the recommended (first) one, with the levels each takes and its own default level', () => {
+    const catalog = readCodexModelCatalog(home({ 'models_cache.json': cache }));
     expect(catalog.models.map((m) => m.value)).toEqual(['default', 'gpt-6-astra', 'gpt-5.5']);
-    expect(catalog.models[0]).toMatchObject({ value: 'default', resolvedModel: 'gpt-5.5', displayName: 'Default', description: 'GPT-5.5 · Everyday', supportedEffortLevels: ['low', 'medium', 'high', 'xhigh'] });
+    expect(catalog.models[0]).toMatchObject({ value: 'default', resolvedModel: 'gpt-6-astra', displayName: 'Default', description: 'GPT-6-Astra · Most capable', supportedEffortLevels: ['low', 'high', 'ultra'], defaultEffort: 'low' });
+    expect(catalog.models[2]).toMatchObject({ value: 'gpt-5.5', defaultEffort: 'medium' });
     // A level the API does not know is not offered.
     expect(catalog.models[1].supportedEffortLevels).toEqual(['low', 'high', 'ultra']);
     // Hidden models are not listed.
     expect(catalog.models.some((m) => m.value === 'codex-auto-review')).toBe(false);
   });
 
-  it('without a configured model the CLI\'s first choice is the default; without a cache the list is empty', () => {
-    const catalog = readCodexModelCatalog(home({ 'models_cache.json': cache }));
+  it('config.toml\'s pinned model and effort (left by the CLI\'s own /model or a retirement prompt) are not Default', () => {
+    // The dev box's case: a previous-generation model pinned at `low`.
+    const catalog = readCodexModelCatalog(home({ 'models_cache.json': cache, 'config.toml': 'model = "gpt-5.5"\nmodel_reasoning_effort = "low"\n' }));
     expect(catalog.models[0]).toMatchObject({ value: 'default', resolvedModel: 'gpt-6-astra' });
-    expect(catalog.defaultEffort).toBeNull();
-    expect(readCodexModelCatalog(home({}))).toEqual({ models: [], defaultModel: null, defaultEffort: null });
-    expect(readCodexModelCatalog(path.join(os.tmpdir(), 'no-such-codex-home'))).toEqual({ models: [], defaultModel: null, defaultEffort: null });
+    expect(defaultEffortFor(catalog, null)).toBe('low'); // gpt-6-astra's own level, not the pin's
+    expect(defaultEffortFor(catalog, 'gpt-5.5')).toBe('medium');
   });
 
-  it('defaultEffortFor: the configured effort when the model takes it, else nothing to claim', () => {
-    const catalog = readCodexModelCatalog(home({ 'models_cache.json': cache, 'config.toml': 'model_reasoning_effort = "medium"\n' }));
-    // No configured model → the default is the CLI's first choice, gpt-6-astra, which does not take 'medium'.
-    expect(defaultEffortFor(catalog, null)).toBeNull();
-    expect(defaultEffortFor(catalog, 'gpt-5.5')).toBe('medium');
+  it('without a cache the list is empty', () => {
+    expect(readCodexModelCatalog(home({}))).toEqual({ models: [] });
+    expect(readCodexModelCatalog(path.join(os.tmpdir(), 'no-such-codex-home'))).toEqual({ models: [] });
+  });
+
+  it('on the RunHQ pool the catalog is the pool account\'s, not the cache the workspace\'s own sign-in left', () => {
+    const pool = [
+      { slug: 'gpt-6.2-sol', display_name: 'GPT-6.2-Sol', description: 'Fast', visibility: 'list', priority: 1, default_reasoning_level: 'xhigh', supported_reasoning_levels: [{ effort: 'low' }, { effort: 'high' }] },
+    ];
+    const catalog = readCodexModelCatalog(home({ 'models_cache.json': cache }), pool);
+    expect(catalog.models.map((m) => m.value)).toEqual(['default', 'gpt-6.2-sol']);
+    expect(catalog.models[0]).toMatchObject({ resolvedModel: 'gpt-6.2-sol' });
+    // A default level the model does not take is no default.
+    expect(catalog.models[1].defaultEffort).toBeNull();
+  });
+
+  it('resolvedModelOf / defaultEffortFor: Default → the recommended model; a pick → itself; nothing to claim while the catalog is empty', () => {
+    const catalog = readCodexModelCatalog(home({ 'models_cache.json': cache }));
+    expect(resolvedModelOf(catalog, null)).toBe('gpt-6-astra');
+    expect(resolvedModelOf(catalog, 'default')).toBe('gpt-6-astra');
+    expect(resolvedModelOf(catalog, 'gpt-5.5')).toBe('gpt-5.5');
+    const empty = { models: [] };
+    expect(resolvedModelOf(empty, null)).toBeNull();
+    expect(resolvedModelOf(empty, 'gpt-5.5')).toBe('gpt-5.5');
+    expect(defaultEffortFor(empty, null)).toBeNull();
   });
 });

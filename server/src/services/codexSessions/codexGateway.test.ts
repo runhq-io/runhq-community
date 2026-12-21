@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { CodexConfigError, clearCodexGateway, codexGatewayOverrides, readCodexGateway, writeCodexGateway } from './codexGateway.js';
+import { CodexConfigError, clearCodexGateway, codexGatewayOverrides, codexUsesChatgptSignIn, readCodexGateway, writeCodexGateway } from './codexGateway.js';
 
 const GATEWAY = { baseUrl: 'https://api.test/api/inference/openai/v1', token: 'rhq_inf_1' };
 const PROVIDER = `[model_providers.runhq]
@@ -180,5 +180,41 @@ describe('a run that loads no config.toml', () => {
     ]);
     expect(args.join(' ')).not.toContain('rhq_inf_1');
     expect(env).toEqual({ RUNHQ_CODEX_GATEWAY_TOKEN: 'rhq_inf_1' });
+  });
+});
+
+describe('codexUsesChatgptSignIn', () => {
+  it('is yes with no config, and with OpenAI as the provider', () => {
+    expect(codexUsesChatgptSignIn(home)).toBe(true);
+    write('model = "gpt-6.1-sol"\n');
+    expect(codexUsesChatgptSignIn(home)).toBe(true);
+    write('model_provider = "openai"\n');
+    expect(codexUsesChatgptSignIn(home)).toBe(true);
+  });
+
+  it('is no on the RunHQ pool, whatever auth.json holds', () => {
+    writeCodexGateway(home, GATEWAY);
+    expect(codexUsesChatgptSignIn(home)).toBe(false);
+    clearCodexGateway(home, GATEWAY);
+    expect(codexUsesChatgptSignIn(home)).toBe(true);
+  });
+
+  it('is yes on a provider of the person\'s marked requires_openai_auth, no on one that is not', () => {
+    write('model_provider = "mine"\n[model_providers.mine]\nname = "x"\nbase_url = "http://x/v1"\nrequires_openai_auth = true\n');
+    expect(codexUsesChatgptSignIn(home)).toBe(true);
+    write('model_provider = "mine"\n[model_providers.mine]\nname = "x"\nbase_url = "http://x/v1"\n');
+    expect(codexUsesChatgptSignIn(home)).toBe(false);
+    write('model_provider = "ollama"\n');
+    expect(codexUsesChatgptSignIn(home)).toBe(false);
+  });
+
+  it('reads the top-level provider only, as codex app-server does', () => {
+    write('profile = "p"\n[profiles.p]\nmodel_provider = "mine"\n[model_providers.mine]\nname = "x"\nbase_url = "http://x/v1"\n');
+    expect(codexUsesChatgptSignIn(home)).toBe(true);
+  });
+
+  it('is no on a config Codex cannot start on', () => {
+    write('model_provider = \n');
+    expect(codexUsesChatgptSignIn(home)).toBe(false);
   });
 });

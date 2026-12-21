@@ -17,7 +17,8 @@
 # unprivileged user with a read-only root filesystem (see compose.yaml); everything
 # RunHQ writes lives in /data.
 #
-# The base image is pinned by digest (Dependabot keeps it current).
+# The base image is pinned by digest; it is bumped in RunHQ's source repository, from which
+# this tree is published.
 
 ARG NODE_IMAGE=node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
 

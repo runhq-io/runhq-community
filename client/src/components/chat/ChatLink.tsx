@@ -14,9 +14,15 @@
  * stays the surface's own — its typography is its business — but where a
  * click GOES is not something a surface should be deciding for itself; that
  * is how the dock came to open its own pages in a second window.
+ *
+ * A link to a FILE on the workspace (how coding agents cite the code they
+ * touched) opens it in the Files tool of the project being viewed.
  */
 import React, { useMemo } from 'react';
+import { assistantSurfaceProjectId } from '@runhq/server-protocol';
 import { useConnectionStore } from '@runhq/ui';
+import { useFilesOpenRequestStore, type FilesOpenRequest } from '../files/filesOpenRequests';
+import { resolveViewingSurface } from './assistant/viewingContext';
 import { resolveChatHref } from './chatHrefs';
 import { DestinationLink, useSurfaceResolver } from './surfaceLink';
 
@@ -34,7 +40,23 @@ export function ChatLink({ href, className, children }: ChatLinkProps) {
     // The page is read at render: it is the base a relative href resolves
     // against and the origin "inside the app" is measured from, and both are
     // properties of where the reader is, not of the message.
-    () => resolveChatHref(href, { pageUrl: window.location.href, serverId, surface }),
+    () => {
+      const file = (target: FilesOpenRequest) => {
+        // The project on screen is the one whose workspace the message was
+        // written in — a job's chat sits on that job's project.
+        const projectId = assistantSurfaceProjectId(resolveViewingSurface(serverId, window.location));
+        const files = projectId ? surface({ kind: 'project_tab', projectId, tab: 'files' }) : null;
+        if (!projectId || !files) return null;
+        return {
+          path: files.path,
+          apply: () => {
+            useFilesOpenRequestStore.getState().request(projectId, target);
+            files.apply();
+          },
+        };
+      };
+      return resolveChatHref(href, { pageUrl: window.location.href, serverId, surface, file });
+    },
     [href, serverId, surface],
   );
   if (!destination) return <span className={className}>{children}</span>;

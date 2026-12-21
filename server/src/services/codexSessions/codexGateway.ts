@@ -317,6 +317,30 @@ export function readCodexGateway(codexHome: string): CodexGateway | null {
 }
 
 /**
+ * Does Codex at `codexHome` run on its ChatGPT sign-in (`auth.json`)? Only
+ * while its model provider is OpenAI's own (`model_provider` unset or
+ * `"openai"`) or one marked `requires_openai_auth = true`. On any other
+ * provider (the RunHQ pool's included) Codex reports no sign-in at all
+ * (`getAuthStatus` → `authMethod: null`), whatever `auth.json` holds.
+ * Measured on codex-cli 0.174.0: `app-server` reads the top-level
+ * `model_provider` only, and a profile's does not change its answer.
+ * Unreadable config: Codex cannot start on it, so no.
+ */
+export function codexUsesChatgptSignIn(codexHome: string): boolean {
+  let value: TomlTable;
+  try {
+    value = read(codexHome).value;
+  } catch {
+    return false;
+  }
+  const provider = value.model_provider;
+  if (provider === undefined || provider === 'openai') return true;
+  if (typeof provider !== 'string') return false;
+  const table = providersOf(value)?.[provider];
+  return !!table && typeof table === 'object' && (table as TomlTable).requires_openai_auth === true;
+}
+
+/**
  * The same provider for a run that loads no config.toml: `-c` overrides
  * naming it, and the token in `env` (read by Codex through `env_key`), never
  * on argv.

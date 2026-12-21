@@ -48,6 +48,8 @@ export interface SwitchJobCoderJobService {
   get(id: string): Job | null;
   updateStatus(id: string, status: JobStatus, fields?: { statusSummary?: string | null; result?: string | null; error?: string | null }): Job | null;
   unarchive(jobId: string): boolean;
+  /** The model picked in New job belongs to the coder it was picked for (JobService.clearCoderModel). */
+  clearCoderModel(id: string): void;
 }
 
 /** The workflow slice: the job's own graph (forked on first read, like every other reader), and its save. */
@@ -175,6 +177,7 @@ export async function switchJobCoder(deps: SwitchJobCoderDeps, args: SwitchJobCo
   // 3. The graph is the engine; save it and tell every viewer of the graph —
   // then retire the old coder's chats, which viewers now read against it.
   const saved = deps.workflowSvc.saveJobWorkflow(jobId, rewrite.definition);
+  deps.jobService.clearCoderModel(jobId);
   deps.eventBus?.emit('jobWorkflow.updated', jobId, saved.updatedAt, job.channelId ?? '');
   announceClosedChats();
 

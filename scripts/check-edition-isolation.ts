@@ -80,6 +80,7 @@ export const PRIVATE_SOURCES: PrivateSource[] = [
 /** Packages Community must never import (bare name or any subpath). */
 export const PRIVATE_PACKAGES: Array<{ name: string; why: string }> = [
   { name: '@runhq/browser-kit', why: 'cloud browser kit (private package)' },
+  { name: '@sentry/node', why: 'error monitoring reports to a third party; Community has no telemetry (cloud: server/src/ee/observability.ts)' },
 ];
 
 export interface Violation {

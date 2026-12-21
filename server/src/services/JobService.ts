@@ -70,6 +70,7 @@ export class JobService {
       status: normalizedStatus,
       untrusted: row.untrusted === 1,
       coderLaunchMode: row.coderLaunchMode ?? 'terminal',
+      coderModel: row.coderModel ?? null,
       statusSummary: row.statusSummary ?? null,
       objective: row.objective ?? null,
       result: row.result ?? null,
@@ -435,6 +436,7 @@ export class JobService {
       status: 'idle',
       untrusted: input.untrusted ? 1 : 0,
       coderLaunchMode: input.coderLaunchMode ?? DEFAULT_CODER_LAUNCH_MODE,
+      coderModel: input.coderModel || null,
       configSnapshot: configSnapshot ? JSON.stringify(configSnapshot) : null,
       ownerUserId: actorUserId ?? null,
       startedByUserId: actorUserId ?? null,
@@ -1050,6 +1052,15 @@ export class JobService {
   setCoderLaunchMode(id: string, mode: 'chat' | 'terminal'): Job | null {
     this.db.update(jobs).set({ coderLaunchMode: mode, updatedAt: Date.now() }).where(eq(jobs.id, id)).run();
     return this.get(id);
+  }
+
+  /**
+   * Forget the model its starter picked: it named a model of the coder the job
+   * ran then, and means nothing to another (a switch to Codex must not hand
+   * `claude --model opus` on, or Codex a Claude model).
+   */
+  clearCoderModel(id: string): void {
+    this.db.update(jobs).set({ coderModel: null, updatedAt: Date.now() }).where(eq(jobs.id, id)).run();
   }
 
   setUntrusted(id: string, untrusted: boolean): Job | null {

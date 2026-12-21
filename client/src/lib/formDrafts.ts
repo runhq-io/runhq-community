@@ -8,7 +8,8 @@
  * form happened to show: an untouched checkbox or agent picker keeps
  * following its live default when the draft is restored.
  */
-import type { TodoAttachment, TodoVisibility } from '@runhq/server-protocol';
+import type { NewJobCoderChoice, TodoAttachment, TodoVisibility } from '@runhq/server-protocol';
+import { parseCoderPick } from '@runhq/ui';
 
 export interface JobFormDraft {
   /** The project the form was opened for; the draft is only shown there. */
@@ -17,6 +18,8 @@ export interface JobFormDraft {
   attachments: TodoAttachment[];
   createAsTodo: boolean | null;
   useWorktree: boolean | null;
+  /** The coder + model picked in this form; null while it follows the person's last pick. */
+  coder: NewJobCoderChoice | null;
 }
 
 export interface TodoFormDraft {
@@ -51,6 +54,7 @@ export function parseJobFormDraft(raw: unknown): JobFormDraft | null {
     attachments: attachments(raw.attachments),
     createAsTodo: boolOrNull(raw.createAsTodo),
     useWorktree: boolOrNull(raw.useWorktree),
+    coder: parseCoderPick(raw.coder),
   };
 }
 

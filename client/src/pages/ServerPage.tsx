@@ -42,6 +42,7 @@ import { useRoleStore } from '@runhq/ui';
 import { useAppStore } from '@runhq/ui';
 import { useProjectStore } from '@runhq/ui';
 import { useServerStore } from '@runhq/ui';
+import { onlineServerOpenAge } from '@/desktop/serverOpenHint';
 import { useAgentEntityStore } from '@runhq/ui';
 import { useTodoStore } from '@/stores/todoStore';
 import { useBranchStatusStore } from '@/stores/branchStatusStore';
@@ -637,7 +638,7 @@ export function ServerPage() {
       return;
     }
 
-    if (serverId) startWorkspaceOpen(serverId);
+    if (serverId) startWorkspaceOpen(serverId, onlineServerOpenAge(serverId));
     console.log('[ServerPage] Disconnecting for server switch:', serverId);
     connectionStartedRef.current = false;
     // Reset server state to prevent connect effect from using stale machineId
@@ -769,7 +770,9 @@ export function ServerPage() {
         // is only paid when the list has no verdict for this server.
         const listed = useServerStore.getState().cloudServers.get(serverId);
         const listedStatus = listed?.status;
-        const statusKnownOffProvisioning = typeof listedStatus === 'string' && listedStatus !== 'provisioning';
+        const statusKnownOffProvisioning = typeof listedStatus === 'string'
+          ? listedStatus !== 'provisioning'
+          : onlineServerOpenAge(serverId) !== null;
         if (statusKnownOffProvisioning) lap('statusPrecheck (from server list)');
         try {
           const statusRes = statusKnownOffProvisioning ? null : await authedFetch(`${API_URL}/api/servers/${serverId}`, {

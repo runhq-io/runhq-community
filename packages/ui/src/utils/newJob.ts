@@ -5,7 +5,7 @@
  * isolated branch, and the `jobs.create` payload. Pure — the forms own their
  * state and their stores.
  */
-import type { TaskPlacement } from '@runhq/server-protocol';
+import type { NewJobCoderChoice, NewJobCoderOption, NewJobCoderOptions, TaskPlacement } from '@runhq/server-protocol';
 
 /** The filed task's title: the seed's, else the description's first line (80 chars), else "Untitled". */
 export function newJobTaskTitle(description: string, seedTitle?: string | null): string {
@@ -60,6 +60,7 @@ export interface NewJobPayload {
   command?: string;
   createBranch?: boolean;
   remoteBrowser?: boolean;
+  coder?: NewJobCoderChoice;
 }
 
 /**
@@ -68,8 +69,9 @@ export interface NewJobPayload {
  * The description goes as `command` ONLY when there is no backing task: a job
  * without one would otherwise start with an empty objective. With a task, its
  * description already is the seed, and a `command` would repeat it as a
- * "## Command" block. `createBranch` only with a task. No agent: the server runs
- * every job on the workspace's job agent.
+ * "## Command" block. `createBranch` only with a task. No agent: the job runs the
+ * built-in coder — the `coder` picked (Claude Code or Codex, and its model), else
+ * Claude Code on its default.
  */
 export function buildNewJobPayload({
   projectId,
@@ -77,12 +79,14 @@ export function buildNewJobPayload({
   description,
   createBranch,
   remoteBrowser,
+  coder,
 }: {
   projectId: string;
   todoId: string | null | undefined;
   description: string;
   createBranch: boolean;
   remoteBrowser: boolean;
+  coder?: NewJobCoderChoice | null;
 }): NewJobPayload {
   const trimmed = description.trim();
   return {
@@ -91,5 +95,59 @@ export function buildNewJobPayload({
     ...(!todoId && trimmed ? { command: trimmed } : {}),
     ...(todoId && createBranch ? { createBranch: true } : {}),
     ...(remoteBrowser ? { remoteBrowser: true } : {}),
+    ...(coder ? { coder } : {}),
   };
+}
+
+/** A model value that stands for the coder's own default: picked as no model at all. */
+const DEFAULT_CODER_MODEL = 'default';
+
+/** A coder pick as one string, for a `<select>`'s value: `kind:model`, `kind:default` for the coder's default. */
+export function encodeCoderPick(choice: NewJobCoderChoice): string {
+  return `${choice.kind}:${choice.model ?? DEFAULT_CODER_MODEL}`;
+}
+
+/** The pick an {@link encodeCoderPick} value stands for; null for anything else. Only the first `:` splits (a model id may hold one). */
+export function decodeCoderPick(value: string): NewJobCoderChoice | null {
+  const at = value.indexOf(':');
+  if (at === -1) return null;
+  const kind = value.slice(0, at);
+  const model = value.slice(at + 1);
+  if ((kind !== 'claude' && kind !== 'codex') || !model) return null;
+  return { kind, model: model === DEFAULT_CODER_MODEL ? null : model };
+}
+
+/** A stored pick (a form draft), checked; null for anything that is not one. */
+export function parseCoderPick(raw: unknown): NewJobCoderChoice | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const { kind, model } = raw as { kind?: unknown; model?: unknown };
+  if (kind !== 'claude' && kind !== 'codex') return null;
+  if (model !== null && typeof model !== 'string') return null;
+  return { kind, model: model && model !== DEFAULT_CODER_MODEL ? model : null };
+}
+
+/**
+ * A coder's models as New job lists them: the CLI's own list, its default
+ * first. A CLI that lists no `default` (or no models yet) still offers it —
+ * starting on the coder's default never needs the list.
+ */
+export function coderModelChoices(option: NewJobCoderOption): Array<{ value: string; label: string }> {
+  const listed = option.models.map((m) => ({ value: m.value, label: m.displayName || m.value }));
+  return listed.some((m) => m.value === DEFAULT_CODER_MODEL) ? listed : [{ value: DEFAULT_CODER_MODEL, label: 'Default' }, ...listed];
+}
+
+/**
+ * The pick New job shows: the one made in this form (`chosen`), else the
+ * person's last, else Claude Code on its default — each only while the
+ * workspace still offers it, so the form never shows a pick Start would refuse.
+ */
+export function resolveCoderPick(options: NewJobCoderOptions, chosen: NewJobCoderChoice | null): NewJobCoderChoice {
+  const offered = (c: NewJobCoderChoice | null): c is NewJobCoderChoice => {
+    if (!c) return false;
+    const coder = options.coders.find((o) => o.kind === c.kind);
+    return !!coder && (c.model === null || coder.models.some((m) => m.value === c.model));
+  };
+  if (offered(chosen)) return chosen;
+  if (offered(options.last)) return options.last;
+  return { kind: 'claude', model: null };
 }

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
-import type { Job, JobCoderSwitchResult, ToolId, WorktreeCleanupResult } from '@runhq/server-protocol';
+import type { Job, JobCoderSwitchResult, NewJobCoderChoice, ToolId, WorktreeCleanupResult } from '@runhq/server-protocol';
 
 /** The session ended. `worktree` is the cleanup outcome, or null when none was requested. */
 export interface CloseJobResult { worktree: WorktreeCleanupResult | null }
@@ -195,6 +195,8 @@ interface JobState {
     remoteBrowser?: boolean;
     /** The tool starting the job — a system job (see `Job.origin`); omitted, the task's own origin, if any. */
     origin?: ToolId;
+    /** New job's coder + model pick (only without an agent); omitted, Claude Code on its default. */
+    coder?: NewJobCoderChoice;
   }) => Promise<string | null>;
   renameJob: (jobId: string, name: string) => Promise<void>;
   /** Re-name the job from its recent work (server-side); its new name, or why there is none. */

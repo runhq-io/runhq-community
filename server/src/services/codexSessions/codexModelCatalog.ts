@@ -3,16 +3,38 @@
  *
  * `codex` caches the models its account may use in
  * `<CODEX_HOME>/models_cache.json` — slug, display name, description, the
- * reasoning levels each takes, and which are listed vs hidden — refreshed
- * on its own runs. Reading that (rather than typing a list into the client)
- * is the Codex counterpart of asking Claude's CLI `initialize` for its
- * models: the chip offers what the CLI would, and a new model appears the
- * moment the CLI knows it. The CLI's configured default (`model =` in
- * `config.toml`) heads the list as `default`, the way Claude's list does.
+ * reasoning levels each takes and its own default level, and which are listed
+ * vs hidden — refreshed on its own runs. Reading that (rather than typing a
+ * list into the client) is the Codex counterpart of asking Claude's CLI
+ * `initialize` for its models: the chip offers what the CLI would, and a new
+ * model appears the moment the CLI knows it.
+ *
+ * `default` heads the list, as it heads Claude's ("Default (recommended)"):
+ * the account's recommended model — the catalog's first, which is what
+ * `codex` runs with nothing pinned (measured, codex-cli 0.174.0: no `model =`
+ * → gpt-6.3-astra, priority 1) — at that model's own default reasoning level.
+ * Claude Code's Default is the same thing on its side (Opus 5.5 at the model's
+ * default effort, measured with a clean config, 2.1.353).
+ *
+ * `model =` / `model_reasoning_effort =` in `config.toml` are NOT Default: the
+ * CLI writes them itself as a side effect of interactive use — `/model` in the
+ * terminal's codex, a model-retirement prompt — so on a workspace they pin
+ * whatever someone last picked by hand (on the dev box: a previous-generation
+ * model at `low`, which every Default job then ran on, and whose `low` even
+ * leaked onto jobs started on another model). A RunHQ conversation therefore
+ * states its model and effort on every turn ({@link resolvedModelOf},
+ * {@link defaultEffortFor}); the pick New job remembers per person is where a
+ * preferred model lives.
  *
  * Read on demand — the file is small — and tolerant: an unreadable or absent
  * cache means an empty list (the chip then says the CLI has not reported
  * its models), never a throw on a chat's creation path.
+ *
+ * On the RunHQ pool the cache is not the catalog: Codex on a model provider of
+ * its own never asks it for `/models` nor rewrites the cache (measured,
+ * codex-cli 0.174.0), so the file still holds what the workspace's own
+ * ChatGPT sign-in could use. The pool account's list (`codexPoolCatalog.ts`)
+ * is passed in instead.
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -20,96 +42,106 @@ import { isCodexEffortLevel, type CodexEffortLevel } from '@runhq/server-protoco
 import type { ClaudeModelOption } from '../claudeSessions/sessionSettings.js';
 import { accountHome } from '../../workflow/codexSession.js';
 
-export interface CodexModelCatalog {
-  models: ClaudeModelOption[];
-  /** `model =` from config.toml, when set. */
-  defaultModel: string | null;
-  /** `model_reasoning_effort =` from config.toml, when set. */
+/** A catalog entry: Claude's model-option shape plus the level the model runs at when none is set. */
+export interface CodexModelOption extends ClaudeModelOption {
+  /** The model's own `default_reasoning_level`, when it is one it takes. */
   defaultEffort: CodexEffortLevel | null;
+}
+
+export interface CodexModelCatalog {
+  /** `default` first (the recommended model), then every listed model by priority. */
+  models: CodexModelOption[];
+}
+
+/** One entry of a Codex model list — `models_cache.json`'s `models`, or ChatGPT's `/models` reply, which it caches as is. */
+export type CodexModelEntry = Record<string, unknown>;
+
+interface ParsedModel {
+  slug: string;
+  displayName: string;
+  description: string;
+  levels: string[];
+  defaultLevel: CodexEffortLevel | null;
+  listed: boolean;
+  priority: number;
+}
+
+function parseModels(entries: readonly unknown[]): ParsedModel[] {
+  const out: ParsedModel[] = [];
+  for (const entry of entries) {
+    if (!entry || typeof entry !== 'object') continue;
+    const m = entry as CodexModelEntry;
+    if (typeof m.slug !== 'string' || !m.slug) continue;
+    const levels = Array.isArray(m.supported_reasoning_levels)
+      ? (m.supported_reasoning_levels as Array<{ effort?: unknown }>).map((l) => l?.effort).filter((e): e is string => typeof e === 'string' && isCodexEffortLevel(e))
+      : [];
+    const defaultLevel = m.default_reasoning_level;
+    out.push({
+      slug: m.slug,
+      displayName: typeof m.display_name === 'string' && m.display_name ? m.display_name : m.slug,
+      description: typeof m.description === 'string' ? m.description : '',
+      levels,
+      defaultLevel: isCodexEffortLevel(defaultLevel) && (levels.length === 0 || levels.includes(defaultLevel)) ? defaultLevel : null,
+      listed: m.visibility === 'list',
+      priority: typeof m.priority === 'number' ? m.priority : Number.MAX_SAFE_INTEGER,
+    });
+  }
+  return out.sort((a, b) => a.priority - b.priority);
 }
 
 export function codexHomeDir(): string {
   return process.env.CODEX_HOME || path.join(accountHome(), '.codex');
 }
 
-/** The top-level `key = "value"` entries of a TOML file — enough for config.toml's two model keys. */
-function topLevelStrings(toml: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const raw of toml.split('\n')) {
-    const line = raw.trim();
-    if (line.startsWith('[')) break; // a table begins; nothing after it is top-level
-    const m = /^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*"([^"]*)"/.exec(line);
-    if (m) out[m[1]] = m[2];
-  }
-  return out;
-}
-
-export function readCodexModelCatalog(home: string = codexHomeDir()): CodexModelCatalog {
-  let defaultModel: string | null = null;
-  let defaultEffort: CodexEffortLevel | null = null;
-  try {
-    const config = topLevelStrings(fs.readFileSync(path.join(home, 'config.toml'), 'utf8'));
-    defaultModel = config.model || null;
-    defaultEffort = isCodexEffortLevel(config.model_reasoning_effort) ? config.model_reasoning_effort : null;
-  } catch {
-    // No config: the CLI's own defaults apply.
-  }
-
-  let listed: Array<{ slug: string; displayName: string; description: string; levels: string[]; defaultLevel: string | null; priority: number }> = [];
-  try {
-    const raw = JSON.parse(fs.readFileSync(path.join(home, 'models_cache.json'), 'utf8')) as { models?: unknown };
-    if (Array.isArray(raw.models)) {
-      for (const entry of raw.models) {
-        const m = entry as Record<string, unknown>;
-        if (typeof m.slug !== 'string' || m.visibility !== 'list') continue;
-        const levels = Array.isArray(m.supported_reasoning_levels)
-          ? (m.supported_reasoning_levels as Array<{ effort?: unknown }>).map((l) => l.effort).filter((e): e is string => typeof e === 'string' && isCodexEffortLevel(e))
-          : [];
-        listed.push({
-          slug: m.slug,
-          displayName: typeof m.display_name === 'string' && m.display_name ? m.display_name : m.slug,
-          description: typeof m.description === 'string' ? m.description : '',
-          levels,
-          defaultLevel: typeof m.default_reasoning_level === 'string' ? m.default_reasoning_level : null,
-          priority: typeof m.priority === 'number' ? m.priority : Number.MAX_SAFE_INTEGER,
-        });
-      }
+/**
+ * `poolModels`: the RunHQ pool account's model list, while Codex runs on the
+ * pool — it replaces the cache, which is the workspace's own account's.
+ */
+export function readCodexModelCatalog(home: string = codexHomeDir(), poolModels?: readonly unknown[] | null): CodexModelCatalog {
+  let known: ParsedModel[] = [];
+  if (poolModels) {
+    known = parseModels(poolModels);
+  } else {
+    try {
+      const raw = JSON.parse(fs.readFileSync(path.join(home, 'models_cache.json'), 'utf8')) as { models?: unknown };
+      if (Array.isArray(raw.models)) known = parseModels(raw.models);
+    } catch {
+      known = [];
     }
-  } catch {
-    listed = [];
   }
-  listed.sort((a, b) => a.priority - b.priority);
+  const listed = known.filter((m) => m.listed);
 
-  const models: ClaudeModelOption[] = listed.map((m) => ({
+  const models: CodexModelOption[] = listed.map((m) => ({
     value: m.slug,
     resolvedModel: m.slug,
     displayName: m.displayName,
     description: m.description,
     supportsEffort: m.levels.length > 0,
     supportedEffortLevels: m.levels,
+    defaultEffort: m.defaultLevel,
   }));
-  if (models.length > 0) {
-    // What runs when no model is named: the configured one, else the CLI's
-    // first choice. Named so the chip can say which that is.
-    const configured = defaultModel ? listed.find((m) => m.slug === defaultModel) : undefined;
-    const first = configured ?? listed[0];
+  const recommended = models[0];
+  if (recommended) {
     models.unshift({
-      value: 'default',
-      resolvedModel: first.slug,
+      ...recommended,
+      value: DEFAULT_MODEL,
       displayName: 'Default',
-      description: `${first.displayName} · ${first.description}`.replace(/ · $/, ''),
-      supportsEffort: first.levels.length > 0,
-      supportedEffortLevels: first.levels,
+      description: `${recommended.displayName} · ${recommended.description}`.replace(/ · $/, ''),
     });
   }
-  return { models, defaultModel, defaultEffort };
+  return { models };
 }
 
-/** The effort a model runs at when none is set: the configured default when the model takes it, else the model's own. */
+const DEFAULT_MODEL = 'default';
+
+/** The slug a model value runs as: `default`/null → the recommended model; null while the catalog is empty. */
+export function resolvedModelOf(catalog: CodexModelCatalog, model: string | null): string | null {
+  const value = model ?? DEFAULT_MODEL;
+  return catalog.models.find((m) => m.value === value)?.resolvedModel ?? (model && model !== DEFAULT_MODEL ? model : null);
+}
+
+/** The effort a model runs at when none is set: the model's own default level (null when the catalog does not say). */
 export function defaultEffortFor(catalog: CodexModelCatalog, model: string | null): CodexEffortLevel | null {
-  const slug = model && model !== 'default' ? model : catalog.models.find((m) => m.value === 'default')?.resolvedModel ?? null;
-  const option = slug ? catalog.models.find((m) => m.value === slug) : undefined;
-  const levels = option?.supportedEffortLevels ?? [];
-  if (catalog.defaultEffort && (levels.length === 0 || levels.includes(catalog.defaultEffort))) return catalog.defaultEffort;
-  return null;
+  const slug = resolvedModelOf(catalog, model);
+  return (slug ? catalog.models.find((m) => m.value === slug)?.defaultEffort : null) ?? null;
 }

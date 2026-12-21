@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type WebSocket from 'ws';
-import { openVoiceStream, voiceStreamUrl, type VoiceStreamHandlers } from './claudeVoiceStream.js';
+import { openVoiceStream, refusalMessage, voiceStreamUrl, type VoiceStreamHandlers } from './claudeVoiceStream.js';
 
 /** Stands in for `ws`: records what was sent; the test plays the service. */
 class FakeSocket extends EventEmitter {
@@ -28,7 +28,7 @@ class FakeSocket extends EventEmitter {
   }
 }
 
-function harness() {
+function harness(extra: { via?: 'anthropic' | 'runhq'; connectTimeoutMs?: number } = {}) {
   const events: string[] = [];
   const handlers: VoiceStreamHandlers = {
     onReady: () => events.push('ready'),
@@ -36,7 +36,7 @@ function harness() {
     onError: (message, detail) => events.push(`error:${detail?.status ?? ''}:${message}`),
     onClose: () => events.push('close'),
   };
-  const stream = openVoiceStream({ accessToken: 'tok', language: 'en', WebSocketImpl: FakeSocket as unknown as typeof WebSocket }, handlers);
+  const stream = openVoiceStream({ accessToken: 'tok', language: 'en', WebSocketImpl: FakeSocket as unknown as typeof WebSocket, ...extra }, handlers);
   return { stream, events, socket: FakeSocket.last };
 }
 
@@ -115,14 +115,49 @@ describe('openVoiceStream', () => {
   it('a refused upgrade is one error carrying its status, then the close', () => {
     const { socket, events } = harness();
     socket.emit('unexpected-response', {}, { statusCode: 401, resume: () => undefined });
-    expect(events).toEqual(['error:401:The speech service refused the connection (HTTP 401)', 'close']);
+    expect(events).toEqual(["error:401:Claude's speech service refused the connection (HTTP 401)", 'close']);
   });
 
   it('says why the service closed the stream (an unsupported language)', () => {
     const { socket, events } = harness();
     socket.open();
     socket.finish(1003, 'harmonic provider does not support the requested language');
-    expect(events).toEqual(['ready', 'error::The speech service closed the stream (code 1003 — harmonic provider does not support the requested language)', 'close']);
+    expect(events).toEqual(['ready', "error::Claude's speech service closed the stream: harmonic provider does not support the requested language (code 1003)", 'close']);
+  });
+
+  it('a socket that does not open in time ends, saying who did not answer — before a load balancer would', () => {
+    const { events } = harness({ via: 'runhq' });
+    vi.advanceTimersByTime(9_999);
+    expect(events).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(events).toEqual(["error::RunHQ's speech relay did not answer within 10 s. Try again in a moment.", 'close']);
+  });
+
+  it('an open socket is not timed out', () => {
+    const { socket, events } = harness({ connectTimeoutMs: 100 });
+    socket.open();
+    vi.advanceTimersByTime(60_000);
+    expect(events).toEqual(['ready']);
+  });
+
+  it('a 504 from RunHQ’s relay is RunHQ’s API being unavailable, not Claude refusing', () => {
+    const { socket, events } = harness({ via: 'runhq' });
+    socket.emit('unexpected-response', {}, { statusCode: 504, resume: () => undefined });
+    expect(events).toEqual(["error:504:RunHQ's API is unavailable (HTTP 504). Try again in a moment.", 'close']);
+  });
+
+  it('the relay closing the stream passes its reason, under its own name', () => {
+    const { socket, events } = harness({ via: 'runhq' });
+    socket.open();
+    socket.finish(1011, "Claude's speech service did not answer in time");
+    expect(events).toEqual(['ready', "error::RunHQ's speech relay closed the stream: Claude's speech service did not answer in time (code 1011)", 'close']);
+  });
+
+  it('names the service that could not be reached', () => {
+    const { socket, events } = harness({ via: 'runhq' });
+    socket.emit('error', new Error('getaddrinfo ENOTFOUND gateway.example.com'));
+    socket.finish(1006);
+    expect(events).toEqual(["error::RunHQ's speech relay could not be reached: getaddrinfo ENOTFOUND gateway.example.com", 'close']);
   });
 
   it('close() ends it at once and reports nothing more', () => {
@@ -131,5 +166,15 @@ describe('openVoiceStream', () => {
     socket.frame({ type: 'TranscriptText', data: 'never mind' });
     stream.close();
     expect(events).toEqual(['ready', 'interim:never mind', 'close']);
+  });
+});
+
+describe('refusalMessage', () => {
+  it('a 5xx from Claude directly is Claude’s service being unavailable', () => {
+    expect(refusalMessage('anthropic', 503)).toBe("Claude's speech service is unavailable (HTTP 503). Try again in a moment.");
+  });
+
+  it('RunHQ’s relay refusing for funding says so', () => {
+    expect(refusalMessage('runhq', 402)).toBe('Dictation on the RunHQ pool needs a RunHQ plan or credit (HTTP 402).');
   });
 });

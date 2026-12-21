@@ -10,6 +10,7 @@
     "build": "pnpm -r build",
     "test": "pnpm -F @runhq/server test && pnpm -F @runhq/server-web test:run && pnpm test:scripts",
     "test:scripts": "vitest run --dir scripts",
+    "verify": "pnpm build && pnpm test && pnpm check-edition-isolation && pnpm check-oss-isolation && pnpm check-licenses",
     "lint": "pnpm -r --if-present lint",
     "check-edition-isolation": "tsx scripts/check-edition-isolation.ts",
     "check-oss-isolation": "tsx scripts/check-oss-package-isolation.ts",

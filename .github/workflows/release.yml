@@ -34,11 +34,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - run: pnpm test
-      - run: pnpm check-edition-isolation
+      - run: pnpm verify
       - run: node scripts/leak-scan.mjs
-      - run: node scripts/check-licenses.mjs
       - name: Scan build artefacts (leak scanner + gitleaks + trufflehog)
         run: node scripts/scan-artifacts.mjs server/dist client/dist packages/protocol/dist packages/shared/dist packages/runtime/dist
 

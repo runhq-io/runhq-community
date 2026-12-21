@@ -8,6 +8,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useAuthStore } from '@runhq/ui';
 import { desktopBridge } from '@runhq/ui/platform/desktopBridge';
 import { callInProgress } from '@/lib/softphone/callInProgress';
+import { rememberOnlineServer } from './serverOpenHint';
 
 /**
  * Shows `serverId` in its own desktop view. False when the switch is this
@@ -18,6 +19,7 @@ export function showServerView(serverId: string): boolean {
   const bridge = desktopBridge();
   if (!bridge) return false;
   if (callInProgress()) return false;
+  rememberOnlineServer(serverId);
   void bridge.servers.show(serverId);
   return true;
 }

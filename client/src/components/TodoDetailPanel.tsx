@@ -33,6 +33,8 @@ import { buildTodoStatusOptions, StatusOptionRow, STATUS_MENU_CLASS, ticketStatu
 import { StatusChangeActivity } from './StatusChangeActivity';
 import { TodoAttachmentThumb, AttachmentLightbox } from './TodoView';
 import { EditorButton, PRIMARY_BUTTON, SECONDARY_BUTTON, StatusChip } from './users/crmControls';
+import { StartJobButton } from './StartJobButton';
+import type { JobStartOptions } from '../hooks/useAssignAgentFlow';
 import { useHasOwnBrowser } from '../hooks/useRemoteBrowsers';
 import { useBrowserJobMember } from './remoteBrowser/jobAccess';
 import { messageTime } from '@/lib/messageTime';
@@ -46,7 +48,6 @@ import {
   X,
   Send,
   MessageSquare,
-  Play,
   UserX,
   Archive,
   ChevronDown,
@@ -526,7 +527,7 @@ export const TodoDetailPanel: React.FC<{
   onClose: () => void;
   onSelectJob?: (jobId: string) => void;
   /** Start the task's job (opts.remoteBrowser: with the member's own browser; only they instruct it). */
-  onAssign?: (todoId: string, opts?: { remoteBrowser?: boolean }) => void;
+  onAssign?: (todoId: string, opts?: JobStartOptions) => void;
   onUnassign?: (todoId: string, jobId?: string, terminateJob?: boolean) => void;
   onStatusChange?: (todoId: string, newStatus: string) => void;
   onOpenInChannel?: () => void;
@@ -1250,16 +1251,11 @@ export const TodoDetailPanel: React.FC<{
                       Use my browser
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => { if (!disabled) onAssign(todo.id); }}
+                  <StartJobButton
                     disabled={disabled}
-                    title={blockReason ?? undefined}
-                    className={PRIMARY_BUTTON}
-                  >
-                    <Play className="w-3.5 h-3.5" aria-hidden />
-                    Start job
-                  </button>
+                    blockReason={blockReason}
+                    onStart={(coder) => onAssign(todo.id, coder ? { coder } : undefined)}
+                  />
                 </>
               );
             })()}

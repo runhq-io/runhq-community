@@ -187,6 +187,8 @@ export interface RouteDeps {
   coderKinds?: () => Array<{ kind: 'claude' | 'codex'; label: string; loggedIn: boolean }>;
   /** Per-project coder gateways: a coder its project sends to one runs without the CLI's sign-in. */
   coderGateways?: Pick<import('../../services/coderGateway/CoderGateways.js').CoderGateways, 'launchFor'>;
+  /** New job's coder + model picker: what it offers, a request's pick checked, the last pick remembered (GET /coders/new-job). */
+  newJobCoders?: import('../../services/coder/newJobCoders.js').NewJobCoders;
   /** Pushes `PreviewSetupProgress` to clients as the AI preview-setup loop advances (same server→client push pr-audit/pr-preview use). */
   pushPreviewSetupProgress?: (projectId: string, progress: import('@runhq/server-protocol').PreviewSetupProgress) => void;
   /** Boot diagnostics for the preview pipeline. */

@@ -46,7 +46,10 @@ const wrapper = ({ children }: { children: ReactNode }) => <BrowserRouter>{child
 beforeEach(() => {
   useConnectionStore.setState({ serverId: SERVER } as any);
   useProjectStore.setState({
-    projects: new Map([['p1', { id: 'p1', name: 'Proj', sortOrder: 0 } as any]]),
+    projects: new Map([
+      ['p1', { id: 'p1', name: 'Proj', sortOrder: 0 } as any],
+      ['p2', { id: 'p2', name: 'Other', sortOrder: 1 } as any],
+    ]),
     selectedProjectId: 'p1',
   } as any);
   useTabStore.setState({ layouts: {} } as any);
@@ -72,5 +75,38 @@ describe('useServerTabRouting — a cold deep link and the member\'s own choice'
 
     await waitFor(() => expect(window.location.pathname).toBe(`/server/${SERVER}/project/p1/tickets`));
     expect(useTabStore.getState().layouts['p1']?.selection).toEqual({ kind: 'tab', tab: 'todo' });
+  });
+
+  it('keeps a tool picked after the layout settled but before the URL sync resumed', async () => {
+    useProjectStore.setState({ selectedProjectId: 'p2' } as any);
+    window.history.replaceState({}, '', `/server/${SERVER}/project/p2/tickets`);
+    const { useServerTabRouting } = await import('./useServerTabRouting');
+    const urlSyncRef = { current: false };
+    renderHook(() => useServerTabRouting({ serverId: SERVER, ready: true, urlSyncRef }), { wrapper });
+
+    // The layout arrives and the address is settled; the URL sync resumes on
+    // the next task — and the member opens Jobs before it does.
+    await act(async () => { resolveLayout(null); });
+    expect(window.location.pathname).toBe(`/server/${SERVER}/project/p2/tickets`);
+    expect(urlSyncRef.current).toBe(true);
+    act(() => { useTabStore.getState().selectTab('p2', 'jobs'); });
+
+    await waitFor(() => expect(window.location.pathname).toBe(`/server/${SERVER}/project/p2/jobs`));
+  });
+
+  it('never takes back an address that is not this server\'s while the page is being left', async () => {
+    window.history.replaceState({}, '', `/server/${SERVER}/project/p1/tickets`);
+    const { useServerTabRouting } = await import('./useServerTabRouting');
+    const urlSyncRef = { current: false };
+    renderHook(() => useServerTabRouting({ serverId: SERVER, ready: true, urlSyncRef }), { wrapper });
+    await waitFor(() => expect(urlSyncRef.current).toBe(false));
+
+    // The member left for the app's root; this render is still the
+    // workspace's, and a store change lands in it.
+    window.history.pushState({}, '', '/');
+    act(() => { useTabStore.getState().selectTab('p1', 'jobs'); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+
+    expect(window.location.pathname).toBe('/');
   });
 });

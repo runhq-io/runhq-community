@@ -33,6 +33,33 @@ const KEEP_ALIVE_MS = 8_000;
  * without any, and on the stream after `safety` regardless.
  */
 const FINALIZE_TIMEOUTS = { safety: 5_000, noData: 1_500 };
+/**
+ * The socket is open within this, or the stream ends saying who did not
+ * answer — before a load balancer's own timeout, and while the person is
+ * still holding the button. RunHQ's relay answers its upgrade within 5 s
+ * (be: voiceRelay.ts ADMIT_DEADLINE_MS), so this outlasts it.
+ */
+export const CONNECT_TIMEOUT_MS = 10_000;
+
+/** Who is at the other end of the socket: Claude's engine itself, or RunHQ's relay to it (the RunHQ pool). */
+export type VoiceStreamVia = 'anthropic' | 'runhq';
+
+const SERVICE_NAME: Record<VoiceStreamVia, string> = {
+  anthropic: "Claude's speech service",
+  runhq: "RunHQ's speech relay",
+};
+
+/** The words for an upgrade refused with `status`, naming the side that refused it. */
+export function refusalMessage(via: VoiceStreamVia, status: number): string {
+  if (via === 'runhq') {
+    // The relay's 503, or the load balancer in front of the API (502/504): RunHQ's API, not Claude.
+    if (status === 502 || status === 503 || status === 504) return `RunHQ's API is unavailable (HTTP ${status}). Try again in a moment.`;
+    if (status === 402) return 'Dictation on the RunHQ pool needs a RunHQ plan or credit (HTTP 402).';
+  } else if (status >= 500) {
+    return `Claude's speech service is unavailable (HTTP ${status}). Try again in a moment.`;
+  }
+  return `${SERVICE_NAME[via]} refused the connection (HTTP ${status})`;
+}
 
 export interface VoiceStreamHandlers {
   /** The socket is open; audio sent from now on is heard. */
@@ -62,6 +89,10 @@ export interface VoiceStreamOptions {
   baseUrl?: string;
   /** Sent as the User-Agent, as the CLI sends its own. */
   userAgent?: string;
+  /** Whose socket `baseUrl` is, for the words of an error. Default: Claude's. */
+  via?: VoiceStreamVia;
+  /** Default {@link CONNECT_TIMEOUT_MS}. */
+  connectTimeoutMs?: number;
   /** Test seam: the WebSocket constructor. */
   WebSocketImpl?: typeof WebSocket;
 }
@@ -89,7 +120,11 @@ export function openVoiceStream(options: VoiceStreamOptions, handlers: VoiceStre
     },
   });
 
+  const via = options.via ?? 'anthropic';
+  const service = SERVICE_NAME[via];
+  const connectTimeoutMs = options.connectTimeoutMs ?? CONNECT_TIMEOUT_MS;
   let keepAlive: ReturnType<typeof setInterval> | null = null;
+  let opened = false;
   /** `CloseStream` sent (or the stream closed): audio is no longer accepted. */
   let closing = false;
   /** `finalize()` was asked for: errors after it are the stream ending, not news. */
@@ -117,7 +152,21 @@ export function openVoiceStream(options: VoiceStreamOptions, handlers: VoiceStre
     keepAlive = null;
   };
 
+  let connectTimer: ReturnType<typeof setTimeout> | null = setTimeout(() => {
+    connectTimer = null;
+    if (socket.readyState !== Impl.CONNECTING) return;
+    failed = true;
+    if (!finalizing) handlers.onError(`${service} did not answer within ${Math.round(connectTimeoutMs / 1000)} s. Try again in a moment.`);
+    socket.terminate();
+  }, connectTimeoutMs);
+  const stopConnectTimer = () => {
+    if (connectTimer) clearTimeout(connectTimer);
+    connectTimer = null;
+  };
+
   socket.on('open', () => {
+    opened = true;
+    stopConnectTimer();
     socket.send(KEEP_ALIVE);
     keepAlive = setInterval(() => {
       if (socket.readyState === Impl.OPEN) socket.send(KEEP_ALIVE);
@@ -165,17 +214,19 @@ export function openVoiceStream(options: VoiceStreamOptions, handlers: VoiceStre
     const status = res.statusCode ?? 0;
     res.resume();
     failed = true;
-    if (!finalizing) handlers.onError(`The speech service refused the connection (HTTP ${status})`, { status });
+    stopConnectTimer();
+    if (!finalizing) handlers.onError(refusalMessage(via, status), { status });
     socket.terminate();
   });
 
   socket.on('error', (err: Error) => {
     promotePending();
-    if (!finalizing && !closed && !failed) handlers.onError(`Speech service connection failed: ${err.message}`);
+    if (!finalizing && !closed && !failed) handlers.onError(opened ? `${service} connection failed: ${err.message}` : `${service} could not be reached: ${err.message}`);
     failed = true;
   });
 
   socket.on('close', (code: number, reason: Buffer) => {
+    stopConnectTimer();
     stopKeepAlive();
     promotePending();
     settleFinalize?.();
@@ -183,7 +234,7 @@ export function openVoiceStream(options: VoiceStreamOptions, handlers: VoiceStre
     closing = true;
     if (!wasClosing && !finalizing && !closed && !failed && code !== 1000 && code !== 1005) {
       const why = reason.toString();
-      handlers.onError(`The speech service closed the stream (code ${code}${why ? ` — ${why}` : ''})`);
+      handlers.onError(why ? `${service} closed the stream: ${why} (code ${code})` : `${service} closed the stream (code ${code})`);
     }
     if (!closed) {
       closed = true;
@@ -225,6 +276,7 @@ export function openVoiceStream(options: VoiceStreamOptions, handlers: VoiceStre
       closing = true;
       finalizing = true;
       pending = '';
+      stopConnectTimer();
       stopKeepAlive();
       settleFinalize?.();
       if (socket.readyState === Impl.OPEN || socket.readyState === Impl.CONNECTING) socket.terminate();

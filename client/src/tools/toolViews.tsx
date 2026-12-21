@@ -64,6 +64,7 @@ const CORE_TOOL_VIEWS: Record<CoreToolId, ToolView> = {
       {ctx.filesChannel && ctx.project ? (
         <FilesChannelView
           channelId={ctx.filesChannel.id}
+          projectId={ctx.projectId}
           rootPath={ctx.project.startingFolder || undefined}
           hideHeader
         />

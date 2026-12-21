@@ -7,7 +7,9 @@
  * `useJobStore().quickTaskProjectId` state, set from the inline "+" New Job
  * button, the project context menu, and the Ctrl+Shift+J shortcut.
  *
- * Nobody picks an agent: the server runs every job on the workspace's job agent.
+ * The person picks the coder — Claude Code or Codex, and its model — and the
+ * workspace remembers the pick each job starts on, so the next New job opens
+ * on it (NewJobCoderSelect).
  *
  * Surfaces that want a job about something specific (the Deploy tab's "Start
  * job to fix …" buttons) open THIS dialog with a `seed` — the brief typed in,
@@ -18,13 +20,15 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { X, Paperclip } from 'lucide-react';
 import { EditorButton } from '../users/crmControls';
-import { DEPLOY_FIX_LOOP_MAX_FAILURES, withDeployFixLoopBrief, type TodoAttachment } from '@runhq/server-protocol';
+import { DEPLOY_FIX_LOOP_MAX_FAILURES, withDeployFixLoopBrief, type NewJobCoderChoice, type TodoAttachment } from '@runhq/server-protocol';
 import {
   useJobStore,
   newJobTaskTitle,
   ticketPlacement,
   resolveNewJobWorktree,
   buildNewJobPayload,
+  resolveCoderPick,
+  useNewJobCoderOptions,
   startJobInBackground,
   type NewJobSeed,
 } from '@runhq/ui';
@@ -48,9 +52,7 @@ import { DropAffordance } from '../chat/AttachmentTray';
 import { useFormDraft, writeFormDraft } from '../../stores/formDraftSync';
 import { parseJobFormDraft, type JobFormDraft } from '../../lib/formDrafts';
 import { useHasOwnBrowser } from '../../hooks/useRemoteBrowsers';
-
-// The starter templates whose agent runs Claude Code — the one coder with a
-// chat to launch in, so the only one the "run the coder in" choice applies to.
+import { NewJobCoderSelect } from './NewJobCoderSelect';
 
 export const QuickTaskModal: React.FC<{
   projectId: string;
@@ -97,6 +99,12 @@ export const QuickTaskModal: React.FC<{
   // "Use my browser": the job may drive the member's own connected browser; the team reads it,
   // only the member instructs it. Off unless chosen; offered only when they have a browser connected, of either kind.
   const hasBrowser = useHasOwnBrowser();
+  // The coder and its model. Until the person picks here (`null`) it follows
+  // their last pick, which the workspace keeps when a job starts on it. No
+  // answer from the workspace yet: no picker, and the job runs the default.
+  const coderOptions = useNewJobCoderOptions();
+  const [coderChoice, setCoderChoice] = useState<NewJobCoderChoice | null>(restored?.coder ?? null);
+  const coder = coderOptions ? resolveCoderPick(coderOptions, coderChoice) : null;
   const [useBrowser, setUseBrowser] = useState(false);
   // Multipart upload (not a base64 data URL) so each file reports its progress.
   const { attachments, setAttachments, enqueue, pending, cancel, uploading, failed } = useAttachmentUploads(
@@ -187,20 +195,22 @@ export const QuickTaskModal: React.FC<{
       attachments: d?.attachments ?? [],
       createAsTodo: d?.createAsTodo ?? null,
       useWorktree: d?.useWorktree ?? null,
+      coder: d?.coder ?? null,
     };
     setDescription(next.description);
     setAttachments(next.attachments);
     setCreateAsTodoChoice(next.createAsTodo);
     setWorktreeChoice(next.useWorktree);
+    setCoderChoice(next.coder);
     return draftOf(next);
   }
 
   // Write every change through.
   const { save: saveDraft } = draft;
   useEffect(() => {
-    saveDraft(draftOf({ description, attachments, createAsTodo: createAsTodoChoice, useWorktree: worktreeChoice }));
+    saveDraft(draftOf({ description, attachments, createAsTodo: createAsTodoChoice, useWorktree: worktreeChoice, coder: coderChoice }));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- draftOf reads only projectId
-  }, [saveDraft, projectId, description, attachments, createAsTodoChoice, worktreeChoice]);
+  }, [saveDraft, projectId, description, attachments, createAsTodoChoice, worktreeChoice, coderChoice]);
 
   const handlePaste = (e: React.ClipboardEvent) => {
     const items = e.clipboardData?.items;
@@ -244,12 +254,14 @@ export const QuickTaskModal: React.FC<{
     const onTaskFiled = seed?.onTaskFiled;
     const withBranch = effectiveUseWorktree;
     const remoteBrowser = hasBrowser && useBrowser;
+    const pickedCoder = coder;
     const typed: JobFormDraft = {
       projectId,
       description,
       attachments,
       createAsTodo: createAsTodoChoice,
       useWorktree: worktreeChoice,
+      coder: coderChoice,
     };
     // Progress carried across Retry: a filed task is reused, an armed loop
     // is not armed twice.
@@ -289,6 +301,7 @@ export const QuickTaskModal: React.FC<{
         description,
         createBranch: withBranch,
         remoteBrowser,
+        coder: pickedCoder,
       }));
       if (!jobId) throw new Error(todoId ? 'The job was saved, but it couldn’t start.' : 'Couldn’t start the job.');
       return jobId;
@@ -500,6 +513,9 @@ export const QuickTaskModal: React.FC<{
           </div>
 
           <div className="space-y-3">
+            {coderOptions && coder && (
+              <NewJobCoderSelect options={coderOptions} value={coder} onChange={setCoderChoice} />
+            )}
             <label className="flex items-center gap-2.5 cursor-pointer select-none">
               <input
                 type="checkbox"

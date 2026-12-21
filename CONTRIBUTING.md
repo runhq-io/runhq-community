@@ -29,10 +29,8 @@ pnpm dev:web                  # web app (Vite dev server)
 Checks CI runs on every pull request — run them before you push:
 
 ```sh
-pnpm test                     # server, web and script tests
-pnpm check-edition-isolation  # shared code must not depend on edition implementations
+pnpm verify                   # build, tests, edition + package isolation, dependency licences
 pnpm leak-scan                # no internal hosts, personal data or secrets
-pnpm check-licenses           # dependency licences compatible with AGPL-3.0
 ```
 
 ## Pull requests

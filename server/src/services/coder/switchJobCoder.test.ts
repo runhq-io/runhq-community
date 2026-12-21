@@ -16,7 +16,7 @@ import { coderTerminalOf } from '../../workflow/coderTerminal.js';
 
 type Job = {
   id: string; agentId: string | null; channelId: string | null; status: string;
-  statusSummary: string | null; error: string | null; coderLaunchMode: 'chat' | 'terminal';
+  statusSummary: string | null; error: string | null; coderLaunchMode: 'chat' | 'terminal'; coderModel?: string | null;
 };
 
 function harness(opts: {
@@ -47,6 +47,7 @@ function harness(opts: {
     jobService: {
       get: (id) => (id === job.id ? { ...job } : null) as never,
       unarchive: vi.fn(() => false),
+      clearCoderModel: vi.fn((id: string) => { if (id === job.id) job.coderModel = null; }),
       updateStatus: vi.fn((id, status, fields) => {
         job.status = status;
         if (fields && 'statusSummary' in fields) job.statusSummary = fields.statusSummary ?? null;
@@ -93,6 +94,18 @@ describe('switchJobCoder', () => {
     // reads the ticket itself (its kickoff), not a bare message.
     expect(h.deps.triggerRouter.fireManual).toHaveBeenCalledWith(expect.objectContaining({ jobId: 'job_1', agentId: 'ae_1' }));
     expect(h.deps.triggerRouter.fireChatMessage).not.toHaveBeenCalled();
+  });
+
+  it('forgets the model picked in New job — it was a model of the coder the job leaves', async () => {
+    h = harness({ job: { coderModel: 'opus' } });
+    await switchJobCoder(h.deps, { jobId: 'job_1', kind: 'codex', actor });
+    expect(h.job.coderModel).toBeNull();
+  });
+
+  it('a refused switch keeps the picked model', async () => {
+    h = harness({ job: { coderModel: 'opus' }, activeRun: true });
+    await switchJobCoder(h.deps, { jobId: 'job_1', kind: 'codex', actor });
+    expect(h.job.coderModel).toBe('opus');
   });
 
   it('tells every viewer: the graph changed, and the job changed', async () => {

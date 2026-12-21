@@ -26,9 +26,12 @@ async function stopServer(server: Server): Promise<void> {
   });
 }
 
-function createTestClient(port: number): Promise<WebSocket> {
+function createTestClient(port: number, host?: string): Promise<WebSocket> {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(`ws://localhost:${port}/ws`);
+    const ws = new WebSocket(`ws://localhost:${port}/ws`, {
+      headers: host ? { host } : undefined,
+      handshakeTimeout: 1000,
+    });
     ws.on('open', () => resolve(ws));
     ws.on('error', reject);
   });
@@ -100,6 +103,29 @@ describe('WebSocket Server', () => {
       expect(wsServer.clients.size).toBe(1);
 
       client.close();
+    });
+
+    it('accepts the BYOD workspace socket on the preview domain', async () => {
+      wsServer = createWsServer({ httpServer, agentService, previewDomain: 'preview.example.com' });
+
+      const client = await createTestClient(port, 'srv-0123456789abcd.preview.example.com');
+      try {
+        sendMessage(client, { type: 'auth' });
+        expect(await waitForMessage(client)).toMatchObject({ type: 'auth:result', success: true });
+      } finally {
+        client.close();
+      }
+    });
+
+    it('leaves port preview sockets to the preview proxy', async () => {
+      httpServer.on('upgrade', (_req, socket) => {
+        socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+      });
+      wsServer = createWsServer({ httpServer, agentService, previewDomain: 'preview.example.com' });
+
+      await expect(createTestClient(port, '3000-0123456789abcd.preview.example.com'))
+        .rejects.toThrow('Unexpected server response: 403');
+      expect(wsServer.clients.size).toBe(0);
     });
 
     it('should track multiple clients', async () => {

@@ -11,7 +11,8 @@
  *
  * Run: `node dist/main.community.js` (or `tsx src/main.community.ts`).
  */
-import { isEntryModule, loadEnvFiles, logUncaughtErrors, runServerMain } from './serverMain.js';
+import { loadEnvFiles } from './loadEnv.js';
+import { isEntryModule, logUncaughtErrors, runServerMain } from './serverMain.js';
 import { createCommunityEdition } from './edition/community/index.js';
 import { communityDefaultPreviewDomain } from './edition/community/previewDomain.js';
 import { communityDefaultProjectBaseDir } from './edition/community/projectBaseDir.js';

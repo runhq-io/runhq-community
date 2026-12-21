@@ -8,8 +8,17 @@ const PR = { number: 7, title: 'Add thing', state: 'open' as const, isDraft: fal
 
 function makeService(over: Record<string, unknown> = {}) {
   const emit = vi.fn();
+  // The repo's PRs on GitHub. A listing and a by-number read both answer from
+  // this one set (a missing number is GitHub's 404), so they never disagree.
+  const pulls = { value: [PR] as Array<typeof PR & Record<string, unknown>> };
   const github = {
-    listPullRequests: vi.fn(async () => [PR]),
+    listPullRequests: vi.fn(async (_repo: unknown, state: 'open' | 'closed' | 'all' = 'open') =>
+      pulls.value.filter((p) => state === 'all' || (state === 'open' ? p.state === 'open' : p.state !== 'open'))),
+    getPullRequest: vi.fn(async (_repo: unknown, n: number) => {
+      const pr = pulls.value.find((p) => p.number === n);
+      if (!pr) throw Object.assign(new Error('Not Found'), { status: 404 });
+      return pr;
+    }),
     getPullRequestDiff: vi.fn(async () => ({ sha: '7', files: [], patch: 'diff --git a/x b/x' })),
   };
   const projectService = {
@@ -40,7 +49,7 @@ function makeService(over: Record<string, unknown> = {}) {
     resolveBranchHeadSha,
     ...over,
   } as any);
-  return { svc, emit, github, projectService, engineRun, assertAvailable, resolveEngine, headSha, resolveBranchHeadSha };
+  return { svc, emit, github, pulls, projectService, engineRun, assertAvailable, resolveEngine, headSha, resolveBranchHeadSha };
 }
 
 beforeEach(() => {
@@ -227,8 +236,9 @@ describe('PrAuditService.maybeAuditForJob', () => {
     svc.maybeAuditForJob(job);
     svc.maybeAuditForJob(job);
     await vi.waitFor(() => expect(svc.get('p1', 7)?.status).toBe('completed'));
-    // one PR listing for the trigger lookup + one inside the audit itself
-    expect(github.listPullRequests).toHaveBeenCalledTimes(2);
+    // one open-PR listing for the trigger lookup + one by-number read inside the audit
+    expect(github.listPullRequests).toHaveBeenCalledTimes(1);
+    expect(github.getPullRequest).toHaveBeenCalledTimes(1);
   });
 
   it('does nothing when the project has auto-audit disabled', async () => {
@@ -289,8 +299,9 @@ describe('PrAuditService.auditForReadyJob (status-independent trigger)', () => {
     svc.auditForReadyJob({ id: 'j1', status: 'completed', projectId: 'p1', gitBranch: 'feat/x' } as any);
     svc.maybeAuditForJob({ id: 'j1', status: 'completed', projectId: 'p1', gitBranch: 'feat/x' } as any);
     await vi.waitFor(() => expect(svc.get('p1', 7)?.status).toBe('completed'));
-    // one PR listing for the single trigger lookup + one inside the single audit
-    expect(github.listPullRequests).toHaveBeenCalledTimes(2);
+    // one open-PR listing for the single trigger lookup + one by-number read inside the single audit
+    expect(github.listPullRequests).toHaveBeenCalledTimes(1);
+    expect(github.getPullRequest).toHaveBeenCalledTimes(1);
   });
 
   it('is idempotent regardless of order — event path first, then explicit', async () => {
@@ -298,7 +309,8 @@ describe('PrAuditService.auditForReadyJob (status-independent trigger)', () => {
     svc.maybeAuditForJob({ id: 'j1', status: 'completed', projectId: 'p1', gitBranch: 'feat/x' } as any);
     svc.auditForReadyJob({ id: 'j1', status: 'needs_help', projectId: 'p1', gitBranch: 'feat/x' } as any);
     await vi.waitFor(() => expect(svc.get('p1', 7)?.status).toBe('completed'));
-    expect(github.listPullRequests).toHaveBeenCalledTimes(2);
+    expect(github.listPullRequests).toHaveBeenCalledTimes(1);
+    expect(github.getPullRequest).toHaveBeenCalledTimes(1);
   });
 
   it('respects the autoAuditEnabled gate — a ready job in a non-opted-in project is not audited', async () => {
@@ -473,9 +485,9 @@ describe('PrAuditService.detachJob (job deleted)', () => {
   const failPayload = { verdict: 'fail' as const, summary: 'nope', issues: [{ severity: 'major' as const, title: 'bug', detail: 'd' }] };
 
   it('clears the jobId on every audit naming the deleted job, and emits so mirrors follow', async () => {
-    const { svc, github, emit } = makeService();
+    const { svc, pulls, emit } = makeService();
     const pr8 = { ...PR, number: 8, headRef: 'feat/y' };
-    github.listPullRequests.mockResolvedValue([PR, pr8]);
+    pulls.value = [PR, pr8];
     await svc.run('p1', 7, { trigger: 'auto', jobId: 'j1' });
     await vi.waitFor(() => expect(svc.get('p1', 7)?.status).toBe('completed'));
     await svc.run('p1', 8, { trigger: 'auto', jobId: 'j1' });
@@ -630,8 +642,8 @@ describe('PrAuditService — the head an audit is pinned to', () => {
     // workspace never fetched, so its origin/<branch> is unchanged at 'sha1'.
     // Trusting local git would skip the re-audit and show a verdict for code that
     // is no longer what the PR contains.
-    const { svc, engineRun, github, resolveBranchHeadSha } = makeService();
-    github.listPullRequests.mockResolvedValue([{ ...PR, headSha: 'gh-A' }] as never);
+    const { svc, engineRun, pulls, resolveBranchHeadSha } = makeService();
+    pulls.value = [{ ...PR, headSha: 'gh-A' }];
     engineRun.mockResolvedValueOnce({ verdict: 'fail' as const, summary: 'round1', issues: [{ severity: 'major' as const, title: 'a', detail: 'd' }] });
     svc.maybeAuditForJob(job);
     await vi.waitFor(() => expect(svc.get('p1', 7)?.summary).toBe('round1'));
@@ -639,7 +651,7 @@ describe('PrAuditService — the head an audit is pinned to', () => {
     expect(resolveBranchHeadSha).not.toHaveBeenCalled();
 
     // GitHub now reports a new head; local git still says 'sha1'.
-    github.listPullRequests.mockResolvedValue([{ ...PR, headSha: 'gh-B' }] as never);
+    pulls.value = [{ ...PR, headSha: 'gh-B' }];
     engineRun.mockResolvedValueOnce({ verdict: 'pass' as const, summary: 'round2', issues: [] });
     svc.maybeAuditForJob(working);
     svc.maybeAuditForJob(job);
@@ -771,16 +783,14 @@ describe('PrAuditService — the queued re-audit survives a transient GitHub fai
       // Let that completion run all the way to the point it ASKS for a fresh
       // audit and is turned away by the one-audit-per-PR guard, which parks the
       // demand — that queued demand is the whole subject of this test. It takes
-      // several microtasks to get there (list the PRs, resolve the head, call
-      // run()), and until it does, `mockRejectedValueOnce` below would be
-      // consumed by ITS PR listing rather than by the head re-check we mean to
-      // fail. Nothing else can advance meanwhile: the sha1 audit is gated.
-      await vi.waitFor(() => expect(github.listPullRequests).toHaveBeenCalledTimes(3));
+      // several microtasks to get there (list the open PRs, resolve the head,
+      // call run()). Nothing else can advance meanwhile: the sha1 audit is gated.
+      await vi.waitFor(() => expect(github.listPullRequests).toHaveBeenCalledTimes(2));
       for (let i = 0; i < 10; i++) await Promise.resolve();
       expect(svc.get('p1', 7)?.status).toBe('running'); // still the sha1 audit, still gated
 
-      // The post-audit head re-check hits a transient GitHub failure.
-      github.listPullRequests.mockRejectedValueOnce(new Error('GitHub 502'));
+      // The post-audit head re-check (a by-number read) hits a transient GitHub failure.
+      github.getPullRequest.mockRejectedValueOnce(Object.assign(new Error('GitHub 502'), { status: 502 }));
       engineRun.mockResolvedValueOnce({ verdict: 'pass' as const, summary: 'reviewed-sha2', issues: [] });
       release();
       await vi.waitFor(() => expect(svc.get('p1', 7)?.summary).toBe('reviewed-sha1'));
@@ -1136,5 +1146,29 @@ describe('recovery is honest about what it does not know', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+/**
+ * Finding the audited PR is one GitHub read by number. It used to list the
+ * repo's PRs in every state and pick one, a request that grew with every PR the
+ * repo ever had (runhq-cloud: 1,700+), and the cloud API paid for that listing
+ * on every audit.
+ */
+describe('PrAuditService — the audited PR is read by number', () => {
+  it('audits a merged PR on demand without listing the repo', async () => {
+    const { svc, github, pulls } = makeService();
+    pulls.value = [{ ...PR, state: 'merged' as never }];
+    await svc.run('p1', 7, { trigger: 'manual' });
+    await vi.waitFor(() => expect(svc.get('p1', 7)?.status).toBe('completed'));
+    expect(github.getPullRequest).toHaveBeenCalledWith(expect.anything(), 7);
+    expect(github.listPullRequests).not.toHaveBeenCalled();
+  });
+
+  it('records "not found" for a number the repo has no PR for', async () => {
+    const { svc } = makeService();
+    await svc.run('p1', 99, { trigger: 'manual' });
+    await vi.waitFor(() => expect(svc.get('p1', 99)?.status).toBe('error'));
+    expect(svc.get('p1', 99)?.error).toBe('Pull request #99 not found');
   });
 });

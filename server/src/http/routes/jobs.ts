@@ -10,7 +10,7 @@ import { TaskExecutionContextService } from '../../services/TaskExecutionContext
 import { WorkspaceTaskReadService } from '../../services/WorkspaceTaskReadService.js';
 import { createWorkflowChannel } from '../../workflow/channelBackfill.js';
 import { routeJobKickoff } from '../../workflow/jobKickoff.js';
-import type { Job } from '@runhq/server-protocol';
+import type { Job, NewJobCoderChoice, NewJobCoderOptions } from '@runhq/server-protocol';
 import { provisionWorktreeForJob, shouldProvisionWorktree } from '../../workflow/jobWorktree.js';
 import { shouldWorkflowTakeOver } from '../../workflow/modifyWorkflow.js';
 import { generateTitleFromDescription, seedTitleFromText } from '../../utils/generateTitleFromDescription.js';
@@ -771,6 +771,15 @@ export function createJobRoutes(deps: RouteDeps): Hono<{ Variables: Variables }>
     return c.json({ success: true });
   });
 
+  /** What New job offers for the job's coder, and the caller's last pick (services/coder/newJobCoders.ts). */
+  api.get('/coders/new-job', async (c) => {
+    const permErr = requireServerPermission(c, 'manage_jobs');
+    if (permErr) return c.json({ success: false, error: permErr }, 403);
+    if (!deps.newJobCoders) return c.json({ success: false, error: 'Choosing a coder is not available on this server' }, 503);
+    const data: NewJobCoderOptions = await deps.newJobCoders.options(c.get('userId') ?? 'local');
+    return c.json({ success: true, data });
+  });
+
   api.post('/jobs', async (c) => {
     if (!jobService) return c.json({ success: false, error: 'Job service not available' }, 503);
     const permErr = requireServerPermission(c, 'manage_jobs');
@@ -786,8 +795,25 @@ export function createJobRoutes(deps: RouteDeps): Hono<{ Variables: Variables }>
     //     coder, built from the deployed templates (WorkflowService.forkForJob),
     //     not any agent on the workspace's Agents list.
     const hasAgentId = typeof body.agentId === 'string' && body.agentId.length > 0;
+    // The coder and model picked in New job: which built-in coder the job runs
+    // and the model its first conversation starts on. Server-owned past this
+    // point — `coderModel` is only ever what a checked pick says.
+    delete body.coderModel;
+    let coderChoice: NewJobCoderChoice | null = null;
+    if (body.coder !== undefined && body.coder !== null) {
+      if (hasAgentId || body.agentConfig) {
+        return c.json({ success: false, error: 'coder picks the built-in coder; it cannot be combined with agentId or agentConfig' }, 400);
+      }
+      if (!deps.newJobCoders) return c.json({ success: false, error: 'Choosing a coder is not available on this server' }, 503);
+      const parsed = await deps.newJobCoders.parse(body.coder);
+      if (!parsed.ok) return c.json({ success: false, error: parsed.error }, 400);
+      coderChoice = parsed.choice;
+    }
+    delete body.coder;
     if (!hasAgentId && !(body.agentConfig && typeof body.agentConfig.name === 'string')) {
-      body.agentConfig = { name: agentNameForCoder('claude'), character: 'bot', runtime: 'peonbot', template: templateForCoder('claude') };
+      const kind = coderChoice?.kind ?? 'claude';
+      body.agentConfig = { name: agentNameForCoder(kind), character: 'bot', runtime: 'peonbot', template: templateForCoder(kind) };
+      if (coderChoice?.model) body.coderModel = coderChoice.model;
     }
     body.projectId = projectId;
 
@@ -887,6 +913,8 @@ export function createJobRoutes(deps: RouteDeps): Hono<{ Variables: Variables }>
         return c.json({ success: false, error: e instanceof Error ? e.message : 'Could not start a browser job' }, 409);
       }
     }
+    // What was started on is what New job opens on next time, for whoever started it.
+    if (coderChoice) deps.newJobCoders?.remember(c.get('userId') ?? 'local', coderChoice);
 
     // Persist the user's task description (body.command) as job.objective
     // so the workflow's $job ctx has an `allTaskDetails` source even when

@@ -31,6 +31,7 @@ export interface DictationEngines {
 export const CODEX_TRANSCRIPTION_MODEL = 'gpt-4o-transcribe';
 
 const CLAUDE_SIGN_IN_REFUSED = 'Claude refused the workspace sign-in for dictation. Sign in to Claude again.';
+const POOL_TOKEN_REFUSED = 'RunHQ refused this workspace’s RunHQ pool token for dictation.';
 
 /** Audio heard before the speech service has answered is held, up to this much (~30 s of 16 kHz s16le). */
 const MAX_HELD_AUDIO_BYTES = 30 * 16_000 * 2;
@@ -104,16 +105,20 @@ export class DictationService {
     };
 
     const connect = async (stale?: string): Promise<void> => {
+      // A base URL is RunHQ's relay (the RunHQ pool): its failures are RunHQ's, not Claude's.
+      const baseUrl = this.deps.claude.baseUrl();
+      const via = baseUrl ? 'runhq' : 'anthropic';
+      const signInRefused = via === 'runhq' ? POOL_TOKEN_REFUSED : CLAUDE_SIGN_IN_REFUSED;
       const token = await this.deps.claude.token(stale).catch(() => null);
       if (finished) return;
       if (!token) {
-        handlers.onError(stale ? CLAUDE_SIGN_IN_REFUSED : 'Claude is not signed in on this workspace.');
+        handlers.onError(stale ? signInRefused : 'Claude is not signed in on this workspace.');
         end();
         return;
       }
       let refusedToken = false;
       upstream = this.openStream(
-        { accessToken: token, language: options.language, userAgent: this.userAgent, baseUrl: this.deps.claude.baseUrl() },
+        { accessToken: token, language: options.language, userAgent: this.userAgent, baseUrl, via },
         {
           onReady: () => {
             ready = true;
@@ -130,7 +135,7 @@ export class DictationService {
                 return;
               }
               // Refused again with the token the CLI just handed over: the sign-in itself is no good.
-              handlers.onError(CLAUDE_SIGN_IN_REFUSED, detail);
+              handlers.onError(signInRefused, detail);
               return;
             }
             handlers.onError(message, detail);

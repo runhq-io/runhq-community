@@ -111,7 +111,7 @@ function codexLoginCalls(ws: AuthWs, base: string) {
 export type ClaudeLoginCalls = ReturnType<typeof claudeLoginCalls>;
 export type CodexLoginCalls = ReturnType<typeof codexLoginCalls>;
 
-import type { AssistantContext, Project, DesktopBrowserDevice, DeployRecord, DeployPendingPreview, DeployEnvironmentChange, DeployTicketKind, BranchWorkState, PreviewSetupProgress, PreviewSetupResult, PreviewCoderKind, PreviewCoderKindOption, ResolvedAuditDefaults, ClientDiagnosticReport, JobCoderSwitchResult, Job, TaskPlacement, ActivityLogEntry, ToolId } from '@runhq/server-protocol';
+import type { AssistantContext, Project, DesktopBrowserDevice, DeployRecord, DeployPendingPreview, DeployEnvironmentChange, DeployTicketKind, BranchWorkState, PreviewSetupProgress, PreviewSetupResult, PreviewCoderKind, PreviewCoderKindOption, ResolvedAuditDefaults, ClientDiagnosticReport, JobCoderSwitchResult, Job, NewJobCoderChoice, NewJobCoderOptions, TaskPlacement, ActivityLogEntry, ToolId } from '@runhq/server-protocol';
 import { PREVIEW_TICKET_QUERY_PARAM, type LoopbackPreviewOrigin } from '@runhq/server-protocol';
 import { DICTATION_CLOUD_SOCKET_PATH, filenameFromContentDisposition, isDictationChoice, type DictationChoice, type DictationEngines, type DictationCloudEngine } from '@runhq/server-protocol';
 
@@ -4425,7 +4425,7 @@ export function initServerApi() {
         const result = await res.json();
         return result.data || null;
       },
-      create: async (data: { agentId: string; projectId: string; todoId?: string; name?: string; createBranch?: boolean; command?: string; origin?: ToolId }) => {
+      create: async (data: { agentId?: string; projectId: string; todoId?: string; name?: string; createBranch?: boolean; command?: string; origin?: ToolId; coder?: NewJobCoderChoice }) => {
         if (!ws.serverUrl) return null;
         const res = await fetch(ws.buildUrl('/api/jobs'), {
           method: 'POST',
@@ -4714,6 +4714,14 @@ export function initServerApi() {
        * happen). `error` carries the server's reason (`code`: not_logged_in |
        * active_run | no_coder | already) — a refusal, never a switch.
        */
+      /** What New job offers for the job's coder (Claude Code / Codex and their models), and the caller's last pick. null on failure. */
+      coderOptions: async (): Promise<NewJobCoderOptions | null> => {
+        if (!ws.serverUrl) return null;
+        const res = await fetch(ws.buildUrl('/api/coders/new-job'), { headers: ws.getHeaders() });
+        if (!res.ok) return null;
+        const result = await res.json().catch(() => null);
+        return (result?.data ?? null) as NewJobCoderOptions | null;
+      },
       switchCoder: async (
         jobId: string,
         kind: 'claude' | 'codex',

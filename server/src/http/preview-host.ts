@@ -18,6 +18,18 @@ import type { Config } from '../config.js';
 
 export type { LoopbackPreviewOrigin };
 
+/** Workspace sockets and port previews can share a DNS zone on BYOD. */
+export function isPreviewSocketHost(host: string, previewDomain: string | null | undefined): boolean {
+  if (!previewDomain) return false;
+  const hostname = host.split(':')[0];
+  const suffix = `.${previewDomain}`;
+  if (!hostname.endsWith(suffix)) return false;
+
+  // The tunnel uses the reserved srv-<14 hex> label for workspace traffic.
+  const label = hostname.slice(0, -suffix.length);
+  return !/^srv-[0-9a-f]{14}$/.test(label);
+}
+
 /**
  * Returns the per-tenant Fly-app suffix to append to preview hostnames,
  * or '' for non-Fly / non-per-tenant deployments (local dev, legacy

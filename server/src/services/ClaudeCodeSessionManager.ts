@@ -965,6 +965,11 @@ export class ClaudeCodeSessionManager extends EventEmitter {
     return this.modeLedger?.get(claudeSessionId) ?? null;
   }
 
+  /** The model chosen for the conversation (a launch flag or a live switch, conversationSettings.ts); null for none yet. */
+  chosenModel(claudeSessionId: string): string | null {
+    return this.settingsLedger?.get(claudeSessionId).model ?? null;
+  }
+
   /** The conversation is leaving for a terminal `claude`, whose transcript records say its mode from here on. */
   forgetPermissionMode(claudeSessionId: string): void {
     this.modeLedger?.forget(claudeSessionId);

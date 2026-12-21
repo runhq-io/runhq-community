@@ -198,6 +198,18 @@ export class JobClaudeSessionService {
     return { file, history };
   }
 
+  /**
+   * The model the job's starter picked in New job, until the conversation has
+   * a choice of its own: the first launch records it as the conversation's
+   * (conversationSettings.ts), and from then on the ledger decides, so a model
+   * the person switches to in the chat is not undone by the next relaunch.
+   */
+  private pickedModel(args: JobClaudeSessionArgs): string | undefined {
+    const picked = this.deps.jobs.get(args.jobId)?.coderModel;
+    if (!picked || this.deps.manager.chosenModel(args.spec.claudeSessionId) !== null) return undefined;
+    return picked;
+  }
+
   private async ensureProcess(args: JobClaudeSessionArgs, conversation: JobConversation, confinement: CoderConfinement | null): Promise<string> {
     const resumed = conversation.file !== null;
     const { history } = conversation;
@@ -238,7 +250,7 @@ export class JobClaudeSessionService {
           sessionId: resumed ? undefined : args.spec.claudeSessionId,
           name: args.spec.name,
           permissionMode,
-          model: args.spec.model,
+          model: args.spec.model ?? this.pickedModel(args),
           effort: args.spec.effort,
           // On a resume the history marker is always emitted. A transcript
           // that exists but could not be replayed is announced as TRIMMED, not

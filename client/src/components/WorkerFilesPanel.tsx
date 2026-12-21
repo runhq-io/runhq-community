@@ -43,6 +43,7 @@ import { collectDroppedFiles, type DroppedUpload } from '../lib/dropUpload';
 import { copyTextToClipboard } from '../lib/clipboard';
 import { useRecentFileLocations } from '../hooks/useRecentFileLocations';
 import { PathBarInput } from './PathBarInput';
+import type { FilesOpenRequest } from './files/filesOpenRequests';
 
 interface WorkerFile {
   name: string;
@@ -86,16 +87,32 @@ interface WorkerFilesPanelProps {
   browsePath?: string; // When provided, navigate to this path (can change dynamically)
   highlightFile?: string; // When provided, pre-select this file after navigating to browsePath
   onBrowsePathConsumed?: () => void; // Called after browsePath is consumed, so parent can reset it for future navigations
+  /** A file asked for from elsewhere (a file link in chat): opened, at its line, as soon as it arrives. */
+  openRequest?: FilesOpenRequest;
+  /** Called with `openRequest` once it has been taken, so the asker can drop it. */
+  onOpenRequestHandled?: (request: FilesOpenRequest) => void;
   hideHeader?: boolean; // Suppress the internal "Files" header when a parent already labels this panel
 }
 
-// Image extensions handled by the inline image preview (mirrors the server's
-// MEDIA_MIME_TYPES image entries). Kept lowercase for case-insensitive matching.
+// Extensions shown inline as media rather than read as text — the server's
+// MEDIA_MIME_TYPES, which its raw-file endpoints serve with a real
+// Content-Type. Kept lowercase for case-insensitive matching.
 const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'bmp', 'ico', 'avif']);
+// `.webm` is served as audio/webm, but a <video> plays an audio-only file
+// too, while an <audio> drops the picture of a screen recording.
+const VIDEO_EXTENSIONS = new Set(['mp4', 'webm']);
+const AUDIO_EXTENSIONS = new Set(['mp3', 'wav', 'ogg', 'm4a']);
 
-const isImageFile = (name: string): boolean => {
+type MediaKind = 'image' | 'video' | 'audio';
+
+/** How a file is shown when it is media, or null when it is read as text. */
+const mediaKindOf = (name: string): MediaKind | null => {
   const ext = name.split('.').pop()?.toLowerCase();
-  return ext ? IMAGE_EXTENSIONS.has(ext) : false;
+  if (!ext) return null;
+  if (IMAGE_EXTENSIONS.has(ext)) return 'image';
+  if (VIDEO_EXTENSIONS.has(ext)) return 'video';
+  if (AUDIO_EXTENSIONS.has(ext)) return 'audio';
+  return null;
 };
 
 // Get appropriate icon for file type
@@ -184,7 +201,7 @@ const isLocalAbsolutePath = (p: string): boolean => {
   return /^[a-zA-Z]:/.test(p) || (p.startsWith('/') && !p.startsWith('//'));
 };
 
-export const WorkerFilesPanel: React.FC<WorkerFilesPanelProps> = ({ agentId, rootPath, browsePath, highlightFile, onBrowsePathConsumed, hideHeader }) => {
+export const WorkerFilesPanel: React.FC<WorkerFilesPanelProps> = ({ agentId, rootPath, browsePath, highlightFile, onBrowsePathConsumed, openRequest, onOpenRequestHandled, hideHeader }) => {
   const projectBaseDir = useProjectBaseDir();
   const [files, setFiles] = useState<WorkerFile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -218,13 +235,21 @@ export const WorkerFilesPanel: React.FC<WorkerFilesPanelProps> = ({ agentId, roo
   const [lastSelectedFile, setLastSelectedFile] = useState<string | null>(null);
   const [previewFile, setPreviewFile] = useState<string | null>(savedState?.previewFile || null);
   const [fileContent, setFileContent] = useState<string | null>(null);
-  // Object URL for inline image preview; null when the open file is not an image.
-  // Always created via URL.createObjectURL and revoked by the cleanup effect below.
-  const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
+  // The open file as inline media (image, video, audio); null when it is not
+  // media. `url` is always created via URL.createObjectURL and revoked by the
+  // cleanup effect below.
+  const [previewMedia, setPreviewMedia] = useState<{ url: string; kind: MediaKind } | null>(null);
   const [loadingContent, setLoadingContent] = useState(false);
   // Imperative handle into the open editor (find/replace, go-to-line) + the
   // persisted soft-wrap preference, both driven by the editor toolbar.
-  const editorRef = useRef<CodeEditorHandle>(null);
+  const editorRef = useRef<CodeEditorHandle | null>(null);
+  // Bumped when the editor's handle arrives: the editor is a lazy chunk, so on
+  // a first open it is not there yet when a pending line jump first looks.
+  const [editorReady, setEditorReady] = useState(0);
+  const attachEditor = useCallback((handle: CodeEditorHandle | null) => {
+    editorRef.current = handle;
+    if (handle) setEditorReady((n) => n + 1);
+  }, []);
   const [wordWrap, toggleWordWrap] = useWordWrap();
   const [contextMenu, setContextMenu] = useState<ContextMenuState>({ visible: false, x: 0, y: 0, file: null });
   // Transient result of "Copy Location", shown in place of the menu item's
@@ -266,20 +291,20 @@ export const WorkerFilesPanel: React.FC<WorkerFilesPanelProps> = ({ agentId, roo
     } catch {}
   }, [storageKey, previewFile, currentPath]);
 
-  // Revoke the previous image preview blob URL whenever it changes or the
+  // Revoke the previous media preview blob URL whenever it changes or the
   // component unmounts, so we don't leak browser-allocated object URLs.
   useEffect(() => {
-    if (!previewImageUrl) return;
-    return () => URL.revokeObjectURL(previewImageUrl);
-  }, [previewImageUrl]);
+    if (!previewMedia) return;
+    return () => URL.revokeObjectURL(previewMedia.url);
+  }, [previewMedia]);
 
   // When the open preview file is closed by any of the navigation/refresh/back
   // handlers, drop the image URL too so the cleanup above runs.
   useEffect(() => {
-    if (previewFile === null && previewImageUrl !== null) {
-      setPreviewImageUrl(null);
+    if (previewFile === null && previewMedia !== null) {
+      setPreviewMedia(null);
     }
-  }, [previewFile, previewImageUrl]);
+  }, [previewFile, previewMedia]);
 
   // Sort files: folders always first, then by selected column
   const sortedFiles = useMemo(() => {
@@ -424,19 +449,20 @@ export const WorkerFilesPanel: React.FC<WorkerFilesPanelProps> = ({ agentId, roo
   // Restore file content when mounting with a saved previewFile
   const restoredRef = useRef(false);
   useEffect(() => {
-    if (restoredRef.current || !previewFile || !savedState?.previewFile || loading || fileContent !== null || previewImageUrl !== null) return;
+    if (restoredRef.current || !previewFile || !savedState?.previewFile || loading || fileContent !== null || previewMedia !== null) return;
     restoredRef.current = true;
     // Load the previously-open file's content (image or text)
     (async () => {
       setLoadingContent(true);
       try {
         const fileName = previewFile.split(/[/\\]/).pop() || '';
-        if (isImageFile(fileName)) {
+        const mediaKind = mediaKindOf(fileName);
+        if (mediaKind) {
           const result = isLocalMode
             ? await window.server?.files?.readFileRaw(previewFile)
             : await window.server?.files?.readAgentFileRaw(agentId, previewFile);
           if (result?.success && result.blob) {
-            setPreviewImageUrl(URL.createObjectURL(result.blob));
+            setPreviewMedia({ url: URL.createObjectURL(result.blob), kind: mediaKind });
           } else {
             setPreviewFile(null);
           }
@@ -589,20 +615,21 @@ export const WorkerFilesPanel: React.FC<WorkerFilesPanelProps> = ({ agentId, roo
     setFileContent(null);
     setEditedContent(null);
     // Clearing this triggers the cleanup effect which revokes any prior URL.
-    setPreviewImageUrl(null);
+    setPreviewMedia(null);
     let opened = false;
 
     try {
-      if (isImageFile(file.name)) {
-        // Fetch raw bytes with proper Content-Type so we can render an <img>.
+      const mediaKind = mediaKindOf(file.name);
+      if (mediaKind) {
+        // Fetch raw bytes with proper Content-Type so a media element can play them.
         const result = isLocalMode
           ? await window.server?.files?.readFileRaw(file.path)
           : await window.server?.files?.readAgentFileRaw(agentId, file.path);
         if (result?.success && result.blob) {
-          setPreviewImageUrl(URL.createObjectURL(result.blob));
+          setPreviewMedia({ url: URL.createObjectURL(result.blob), kind: mediaKind });
           opened = true;
         } else {
-          setFileContent(`Error: ${result?.error || 'Failed to load image'}`);
+          setFileContent(`Error: ${result?.error || `Failed to load ${mediaKind}`}`);
         }
       } else {
         const result = isLocalMode
@@ -632,6 +659,28 @@ export const WorkerFilesPanel: React.FC<WorkerFilesPanelProps> = ({ agentId, roo
     setPendingOpenFile(null);
     openFile(pendingOpenFile);
   }, [pendingOpenFile, isLocalMode, openFile]);
+
+  // A file asked for from elsewhere opens exactly as if its location had been
+  // typed into the path bar — revealed in its folder, then opened — and, when
+  // the request names a line, the editor goes there once the file has loaded.
+  const [pendingLine, setPendingLine] = useState<{ path: string; line: number } | null>(null);
+  const goToLocationRef = useRef(goToLocation);
+  goToLocationRef.current = goToLocation;
+  useEffect(() => {
+    if (!openRequest) return;
+    onOpenRequestHandled?.(openRequest);
+    const path = normalizePath(openRequest.path).replace(/\/+$/, '');
+    setPendingLine(openRequest.line ? { path, line: openRequest.line } : null);
+    void goToLocationRef.current(path);
+  }, [openRequest, onOpenRequestHandled]);
+
+  useEffect(() => {
+    if (!pendingLine || pendingLine.path !== previewFile || loadingContent || editedContent === null) return;
+    const editor = editorRef.current;
+    if (!editor) return;
+    editor.revealLine(pendingLine.line);
+    setPendingLine(null);
+  }, [pendingLine, previewFile, loadingContent, editedContent, editorReady]);
 
   // Handle file click for selection. A plain click on a file also opens it
   // (explorer-style); modifier clicks stay pure selection so multi-select
@@ -1394,9 +1443,9 @@ export const WorkerFilesPanel: React.FC<WorkerFilesPanelProps> = ({ agentId, roo
   // The open file (editor / image preview). On mobile it stacks over the list
   // with a Back control; in split mode the explorer stays visible so Back is
   // dropped and only Close remains.
-  // The text editor (vs. image preview / error <pre>) is what's on screen when a
+  // The text editor (vs. media preview / error <pre>) is what's on screen when a
   // file's editable content has loaded — gate the editor toolbar on that.
-  const showingEditor = !loadingContent && previewImageUrl === null && editedContent !== null;
+  const showingEditor = !loadingContent && previewMedia === null && editedContent !== null;
   const filePreviewPane = previewFile ? (
     <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
       <div className="flex items-center gap-2 px-3 py-2 border-b border-slate-700/50 bg-slate-800/30">
@@ -1464,17 +1513,23 @@ export const WorkerFilesPanel: React.FC<WorkerFilesPanelProps> = ({ agentId, roo
           <div className="flex items-center justify-center h-full">
             <Loader2 className="w-6 h-6 animate-spin text-slate-500" />
           </div>
-        ) : previewImageUrl ? (
+        ) : previewMedia ? (
           <div className="flex-1 overflow-auto flex items-center justify-center p-4 bg-slate-950/40">
-            <img
-              src={previewImageUrl}
-              alt={previewFile.split(/[/\\]/).pop()}
-              className="max-w-full max-h-full object-contain"
-            />
+            {previewMedia.kind === 'image' ? (
+              <img
+                src={previewMedia.url}
+                alt={previewFile.split(/[/\\]/).pop()}
+                className="max-w-full max-h-full object-contain"
+              />
+            ) : previewMedia.kind === 'video' ? (
+              <video src={previewMedia.url} controls className="max-w-full max-h-full" />
+            ) : (
+              <audio src={previewMedia.url} controls className="w-full max-w-md" />
+            )}
           </div>
         ) : editedContent !== null ? (
           <LazyCodeEditor
-            ref={editorRef}
+            ref={attachEditor}
             value={editedContent}
             onChange={setEditedContent}
             filename={previewFile}

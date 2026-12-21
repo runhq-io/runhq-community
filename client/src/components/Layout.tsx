@@ -3,7 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { useAgentStore, protectAgentReorder } from '@runhq/ui';
 import { useChannelStore, useSelectedChannelId, usePreviousChannelId } from '@runhq/ui';
-import { orderProjects } from '@runhq/ui';
+import { orderProjects, sortBySavedServerOrder } from '@runhq/ui';
 import { useProjectToolCounts } from '@/hooks/useToolCounts';
 import { useConnectionStore, useIsAdmin, useIsOwner, useHasPermission, useTabStore } from '@runhq/ui';
 import {
@@ -533,10 +533,10 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
     };
   }, [setShowInviteModal, serverId, isServerOwner]);
 
-  // Sort servers by saved order
+  // The member's saved order (the rail's drags) — the app's server drawer
+  // lists servers through the same rule.
   const sortedWebServers = useMemo(() => {
-    const list = serverList
-      .filter(p => isUserFacingServer(p))
+    return sortBySavedServerOrder(serverList.filter(p => isUserFacingServer(p)))
       .map(p => ({
         id: p.id,
         name: p.name,
@@ -547,19 +547,6 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         deploymentType: p.deploymentType ?? null,
         computerName: p.computer?.name ?? null,
       }));
-    // Use API sortOrder from server data. The optimistic post-drag order now
-    // lives in ServerRail, which owns the drag and applies its own order on top
-    // of this list until the persisted sortOrder comes back.
-    const serverMap = new Map(serverList.map(p => [p.id, p]));
-    const hasSortOrder = list.some(ws => serverMap.get(ws.id)?.sortOrder != null);
-    if (hasSortOrder) {
-      return [...list].sort((a, b) => {
-        const aOrder = serverMap.get(a.id)?.sortOrder ?? Infinity;
-        const bOrder = serverMap.get(b.id)?.sortOrder ?? Infinity;
-        return aOrder - bOrder;
-      });
-    }
-    return list;
   }, [serverList]);
 
   // ---------------------------------------------------------------------

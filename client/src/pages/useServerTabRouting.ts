@@ -16,7 +16,7 @@
  * lives in serverPath.ts (separately unit-tested); this hook just wires the
  * effects, reusing the caller's `urlSyncRef` guard to avoid URL↔store loops.
  */
-import { useEffect, useRef, type MutableRefObject } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router';
 import {
   useTabStore,
@@ -38,6 +38,7 @@ import {
   buildTabPath,
   isServerDashboardPath,
   isServerHomePath,
+  isOnServer,
   parseTabPath,
 } from './serverPath';
 import { registerTabLayoutSaver, hydrateTabLayout, localChangeCount } from '@/stores/tabLayoutSync';
@@ -138,6 +139,65 @@ export function useServerTabRouting({ serverId, ready, urlSyncRef }: UseServerTa
     selectedProjectId ? (s.layouts[selectedProjectId]?.selection ?? DEFAULT_SELECTION) : DEFAULT_SELECTION,
   );
 
+  // Bumped when a navigation lands while effect #1 holds the guard across the
+  // layout load: effect #3 stood back from that address then, and nothing else
+  // would make it look again (see `superseded` in effect #1).
+  const [supersededEntry, setSupersededEntry] = useState(0);
+  // A store change effect #2 stood back from because the guard was up (a tool
+  // picked in the task between effect #1 settling the address and the guard
+  // lifting). Nothing else may come along to make it look again, so lifting
+  // the guard runs the same store → URL sync on the live state.
+  const storeSyncSkipped = useRef(false);
+  const serverIdRef = useRef(serverId);
+  serverIdRef.current = serverId;
+  const resumeUrlSync = () => setTimeout(() => {
+    urlSyncRef.current = false;
+    if (!storeSyncSkipped.current) return;
+    storeSyncSkipped.current = false;
+    syncUrlFromStore(serverIdRef.current, useProjectStore.getState().selectedProjectId);
+  }, 0);
+
+  /** Effect #2's sync: settle the address on what the stores select, read live. */
+  function syncUrlFromStore(serverId: string | undefined, selectedProjectId: string | null): void {
+    if (!serverId || !selectedProjectId) return;
+    // The address is another server's: a switch is under way (the router has
+    // moved, this render still has the server being left). Canonicalising it
+    // onto this server would take the member back to the workspace they left.
+    if (!isOnServer(serverId, window.location.pathname)) return;
+    // While on the server-home landing or the Dashboard, the project tab store
+    // is intentionally "parked" — a background store change (e.g. a job
+    // selection arriving over the socket) must not yank the URL back to a
+    // project tab and eject the page the user is on.
+    if (isServerHomePath(serverId, window.location.pathname)) return;
+    if (isServerDashboardPath(serverId, window.location.pathname)) return;
+    // Same for any legacy / non-canonical sub-path (`/channel/:cid?todo=`,
+    // `/session/:jobId`, `/todo/:tid`, reports, …): effect #3 owns resolving
+    // those to a canonical URL, and it can only run once `ready`. On a cold
+    // open ServerPage seeds selectedProjectId BEFORE hydration completes — a
+    // zustand flush that lands here with ready still false — and canonicalising
+    // the seeded project would `replace` the URL and DESTROY the deep-link
+    // before the bridge ever sees it (the /task/<shortId> share-link bug).
+    // Mirrors effect #1's bail above; effect #3 navigates explicitly in every
+    // legacy branch, so deferring costs nothing once it runs.
+    const sub = window.location.pathname.replace(`/server/${serverId}`, '').replace(/^\//, '');
+    if (!parseTabPath(serverId, window.location.pathname).projectId && sub.length > 0) return;
+    const target = settleProjectUrl(serverId, selectedProjectId);
+    // Compare against the LIVE pathname (not a closed-over value) so this effect
+    // only fires when the store actually diverged from the URL — avoids a
+    // redundant re-navigate/re-save micro-loop on project switch.
+    // A move from one of this project's own tool URLs — opening a job,
+    // leaving it for the list, switching tool — is a step the member took, so
+    // it PUSHES: the browser's (and Android's) Back undoes it instead of
+    // leaving the app. Only a URL that never named a tool here (the tab-less
+    // project URL) is rewritten in place, so it is never a Back stop.
+    if (window.location.pathname !== target.path) {
+      const current = parseTabPath(serverId, window.location.pathname);
+      const step = current.projectId === selectedProjectId && !!current.selection;
+      navigateRef.current(target.path + target.query, { replace: !step });
+    }
+  }
+
+
   // 1. On project selected → hydrate its persisted layout, honour any deep-link
   //    tab/job in the current URL, then settle the canonical URL. Runs whenever
   //    the selected project changes to a non-null value.
@@ -153,7 +213,8 @@ export function useServerTabRouting({ serverId, ready, urlSyncRef }: UseServerTa
 
     // Capture deep-link intent from the URL for THIS project (a picker switch
     // leaves the previous project's path here, so guard on the project id).
-    const parsed = parseTabPath(serverId, window.location.pathname);
+    const entryPath = window.location.pathname;
+    const parsed = parseTabPath(serverId, entryPath);
     // The address names a tool — unless the member picks one themselves before
     // the layout has loaded: theirs is the newer choice (see `memberChose` below).
     const changesBefore = localChangeCount(selectedProjectId);
@@ -182,11 +243,21 @@ export function useServerTabRouting({ serverId, ready, urlSyncRef }: UseServerTa
     const switchedFrom = !isDeepLink && !!parsed.projectId && !!parsed.selection;
 
     urlSyncRef.current = true; // suppress store→URL until we've settled
-    const release = () => setTimeout(() => { urlSyncRef.current = false; }, 0);
+    // A navigation landed while the layout loaded (a link, Back/Forward): the
+    // address no longer is the one this entry read its intent from, and
+    // settling would `replace` it with this project's stored view — the newer
+    // address lost. Leave it, and hand it to the URL → store reconciliation
+    // (effect #3), which stood back from it while the guard was held.
+    const superseded = () => window.location.pathname !== entryPath;
+    const handOff = () => setTimeout(() => {
+      urlSyncRef.current = false;
+      setSupersededEntry((n) => n + 1);
+    }, 0);
 
     void hydrateTabLayout(selectedProjectId)
       .then(() => {
         if (cancelled) return;
+        if (superseded()) { handOff(); return; }
         // The member picked a tool while the layout loaded: that choice stands,
         // over the address they opened and the saved layout alike.
         const memberChose = localChangeCount(selectedProjectId) !== changesBefore;
@@ -228,9 +299,9 @@ export function useServerTabRouting({ serverId, ready, urlSyncRef }: UseServerTa
             { replace: !switchedFrom },
           );
         }
-        release();
+        resumeUrlSync();
       })
-      .catch(release);
+      .catch(() => { if (superseded()) handOff(); else resumeUrlSync(); });
 
     return () => { cancelled = true; };
     // location.pathname intentionally omitted — we only want this on project change.
@@ -239,38 +310,9 @@ export function useServerTabRouting({ serverId, ready, urlSyncRef }: UseServerTa
 
   // 2. store → URL : pane-selection / selected-job changes drive the canonical URL.
   useEffect(() => {
-    if (urlSyncRef.current || !serverId || !selectedProjectId) return;
-    // While on the server-home landing or the Dashboard, the project tab store
-    // is intentionally "parked" — a background store change (e.g. a job
-    // selection arriving over the socket) must not yank the URL back to a
-    // project tab and eject the page the user is on.
-    if (isServerHomePath(serverId, window.location.pathname)) return;
-    if (isServerDashboardPath(serverId, window.location.pathname)) return;
-    // Same for any legacy / non-canonical sub-path (`/channel/:cid?todo=`,
-    // `/session/:jobId`, `/todo/:tid`, reports, …): effect #3 owns resolving
-    // those to a canonical URL, and it can only run once `ready`. On a cold
-    // open ServerPage seeds selectedProjectId BEFORE hydration completes — a
-    // zustand flush that lands here with ready still false — and canonicalising
-    // the seeded project would `replace` the URL and DESTROY the deep-link
-    // before the bridge ever sees it (the /task/<shortId> share-link bug).
-    // Mirrors effect #1's bail above; effect #3 navigates explicitly in every
-    // legacy branch, so deferring costs nothing once it runs.
-    const sub = window.location.pathname.replace(`/server/${serverId}`, '').replace(/^\//, '');
-    if (!parseTabPath(serverId, window.location.pathname).projectId && sub.length > 0) return;
-    const target = settleProjectUrl(serverId, selectedProjectId);
-    // Compare against the LIVE pathname (not a closed-over value) so this effect
-    // only fires when the store actually diverged from the URL — avoids a
-    // redundant re-navigate/re-save micro-loop on project switch.
-    // A move from one of this project's own tool URLs — opening a job,
-    // leaving it for the list, switching tool — is a step the member took, so
-    // it PUSHES: the browser's (and Android's) Back undoes it instead of
-    // leaving the app. Only a URL that never named a tool here (the tab-less
-    // project URL) is rewritten in place, so it is never a Back stop.
-    if (window.location.pathname !== target.path) {
-      const current = parseTabPath(serverId, window.location.pathname);
-      const step = current.projectId === selectedProjectId && !!current.selection;
-      navigateRef.current(target.path + target.query, { replace: !step });
-    }
+    if (!serverId || !selectedProjectId) return;
+    if (urlSyncRef.current) { storeSyncSkipped.current = true; return; }
+    syncUrlFromStore(serverId, selectedProjectId);
     // location.pathname intentionally omitted — see window.location.pathname above.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     // `selection` is a dependency, not just `selectedJobId`: while only tabs had
@@ -378,7 +420,7 @@ export function useServerTabRouting({ serverId, ready, urlSyncRef }: UseServerTa
           { replace: true },
         );
       }
-      setTimeout(() => { urlSyncRef.current = false; }, 0);
+      resumeUrlSync();
       return;
     }
 
@@ -432,10 +474,10 @@ export function useServerTabRouting({ serverId, ready, urlSyncRef }: UseServerTa
           if (!fetched?.projectId || window.location.pathname !== sessionPath) return;
           urlSyncRef.current = true;
           openInProject(fetched.projectId);
-          setTimeout(() => { urlSyncRef.current = false; }, 0);
+          resumeUrlSync();
         });
       }
-      setTimeout(() => { urlSyncRef.current = false; }, 0);
+      resumeUrlSync();
       return;
     }
 
@@ -469,7 +511,7 @@ export function useServerTabRouting({ serverId, ready, urlSyncRef }: UseServerTa
         buildSelectionPath(serverId, projectId, selection) + location.search,
         { replace: true },
       );
-      setTimeout(() => { urlSyncRef.current = false; }, 0);
+      resumeUrlSync();
       return;
     }
 
@@ -489,7 +531,7 @@ export function useServerTabRouting({ serverId, ready, urlSyncRef }: UseServerTa
         `${buildTabPath(serverId, projectId, 'todo')}?todo=${encodeURIComponent(legacyId)}`,
         { replace: true },
       );
-      setTimeout(() => { urlSyncRef.current = false; }, 0);
+      resumeUrlSync();
       return;
     }
 
@@ -506,7 +548,7 @@ export function useServerTabRouting({ serverId, ready, urlSyncRef }: UseServerTa
     // unknown legacy segment (e.g. reports, settings pages) are left untouched
     // — they are server-level pages ServerPage renders off the pathname, not
     // project tabs this hook owns.
-  }, [location.pathname, serverId, ready, navigate, urlSyncRef, navigationType]);
+  }, [location.pathname, serverId, ready, navigate, urlSyncRef, navigationType, supersededEntry]);
 
   // 5. A job URL's `?reply=<text>` — what someone typed into a notification's
   //    "Answer" in the RunHQ app. The text goes to

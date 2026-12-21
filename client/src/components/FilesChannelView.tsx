@@ -1,13 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useChannelStore, useProjectBaseDir } from '@runhq/ui';
 import { WorkerFilesPanel } from '@/components/WorkerFilesPanel';
+import { useFilesOpenRequestStore, type FilesOpenRequest } from '@/components/files/filesOpenRequests';
 
 /**
  * Wrapper that reads filesBrowsePath from the channel store and passes it to
  * WorkerFilesPanel. Without a rootPath it browses the server's project folder.
  */
-export const FilesChannelView = ({ channelId, rootPath, hideHeader }: { channelId: string; rootPath?: string; hideHeader?: boolean }) => {
+export const FilesChannelView = ({ channelId, projectId, rootPath, hideHeader }: { channelId: string; projectId: string; rootPath?: string; hideHeader?: boolean }) => {
   const projectBaseDir = useProjectBaseDir();
+  // A file asked for from elsewhere in the app (a file link in chat).
+  const openRequest = useFilesOpenRequestStore((s) => s.requests.get(projectId));
+  const onOpenRequestHandled = useCallback(
+    (request: FilesOpenRequest) => useFilesOpenRequestStore.getState().consume(projectId, request),
+    [projectId],
+  );
+
   const [browsePath, setBrowsePath] = useState<string | undefined>(undefined);
   const [highlightFile, setHighlightFile] = useState<string | undefined>(undefined);
 
@@ -42,6 +50,8 @@ export const FilesChannelView = ({ channelId, rootPath, hideHeader }: { channelI
       browsePath={browsePath}
       highlightFile={highlightFile}
       onBrowsePathConsumed={() => { setBrowsePath(undefined); setHighlightFile(undefined); }}
+      openRequest={openRequest}
+      onOpenRequestHandled={onOpenRequestHandled}
       hideHeader={hideHeader}
     />
   );

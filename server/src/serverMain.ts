@@ -1,31 +1,15 @@
 /**
- * What every entry point of the server does around `startServer`: load the
- * .env files, log what would otherwise crash silently, start the server as the
+ * What every entry point of the server does around `startServer` (after loading
+ * the .env files, loadEnv.ts): log what would otherwise crash silently, start the server as the
  * entry point's edition composes it, and stop it on SIGINT / SIGTERM.
  *
  * The entry points are the composition roots: index.ts (RunHQ Cloud) and
  * main.community.ts (RunHQ Community). Each decides its edition; this module
  * knows only the ServerEdition interface.
  */
-import dotenv from 'dotenv';
-import path from 'path';
-import { fileURLToPath } from 'url';
 import { loadConfig, setConfig, type AuthMode, type Config, type LoadConfigOptions } from './config.js';
 import { startServer } from './server.js';
 import type { ServerEdition } from './edition/serverEdition.js';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
-/** Load .env — in development from each likely place (server/, the project root, the monorepo root). */
-export function loadEnvFiles(): void {
-  if (process.env.NODE_ENV !== 'production') {
-    dotenv.config({ path: path.resolve(__dirname, '../.env') });      // server/.env
-    dotenv.config({ path: path.resolve(__dirname, '../../.env') });   // project root .env
-    dotenv.config({ path: path.resolve(__dirname, '../../../.env') }); // monorepo root .env
-  } else {
-    dotenv.config();
-  }
-}
 
 export interface ServerMainOptions {
   /** The entry point's edition, built from the resolved config. */

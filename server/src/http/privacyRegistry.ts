@@ -247,6 +247,7 @@ export const HTTP_PRIVACY: Readonly<Record<string, PrivacyClass>> = {
   'GET /api/coders/claude/accounts': { unrelated: 'the workspace Claude account pool; names no job content' },
   'GET /api/coders/claude/login': { unrelated: 'signs the workspace coder CLI in or out (server-wide account)' },
   'GET /api/coders/codex/login': { unrelated: 'signs the workspace coder CLI in or out (server-wide account)' },
+  'GET /api/coders/new-job': { unrelated: 'the coders and models New job offers, and the caller\'s own last pick; names no job content' },
   'GET /api/dictation/engines': { unrelated: 'a member\'s dictation through the coder engines; names no job content' },
   'GET /api/disk-usage': { unrelated: 'machine disk usage' },
   'GET /api/export-template': { unrelated: 'server settings; names no job content' },

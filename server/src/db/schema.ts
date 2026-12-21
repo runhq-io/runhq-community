@@ -757,6 +757,8 @@ export const jobs = sqliteTable('jobs', {
   untrusted: integer('untrusted').notNull().default(0),
   /** Creation-time snapshot; default keeps every pre-feature job terminal-owned. */
   coderLaunchMode: text('coder_launch_mode').notNull().$type<'chat' | 'terminal'>().default('terminal'),
+  /** The model its starter chose for the coder (New job); null = the coder's default. Read when its first conversation starts. */
+  coderModel: text('coder_model'),
   statusSummary: text('status_summary'),
   objective: text('objective'),
   result: text('result'),

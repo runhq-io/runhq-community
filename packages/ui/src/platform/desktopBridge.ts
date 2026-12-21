@@ -181,6 +181,7 @@ export interface RunhqDesktopBridge {
     shellReady(): Promise<void>;
     /** Calls `handler` with the server loading beneath this view, and null when none is. Returns an unsubscribe. */
     onPending(handler: (serverId: string | null) => void): () => void;
+    onAssign?(handler: (serverId: string) => void): void;
   };
   /**
    * This computer as a host for the member's workspaces.

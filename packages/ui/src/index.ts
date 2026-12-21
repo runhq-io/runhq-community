@@ -408,8 +408,14 @@ export {
   ticketPlacement,
   resolveNewJobWorktree,
   buildNewJobPayload,
+  encodeCoderPick,
+  decodeCoderPick,
+  parseCoderPick,
+  coderModelChoices,
+  resolveCoderPick,
 } from './utils/newJob';
 export type { NewJobPayload } from './utils/newJob';
+export { useNewJobCoderOptions, rememberedCoderPick } from './jobs/useNewJobCoderOptions';
 export { inferAgentTask } from './utils/taskAssignment';
 export type { AgentTaskType } from './utils/taskAssignment';
 export {

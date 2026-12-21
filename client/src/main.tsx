@@ -4,6 +4,9 @@
 // synchronously (microtask) but RunHQ desktop must ask its main process (the
 // secure-storage check), so the module exports a Promise we await below.
 import { platformReady } from './platform-web';
+import { desktopBridge } from '@runhq/ui/platform/desktopBridge';
+// Error monitoring next, so it sees errors from the rest of boot (the cloud's; a Community build gets a stub that reports nothing).
+import { initSentry } from './lib/sentry';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
@@ -25,6 +28,8 @@ import { installLongFrameReporter } from './lib/longFrameReporter';
 import { installDragTracker } from './lib/dragTracker';
 import { installMainThreadWatchdog } from './lib/mainThreadWatchdog';
 import { installStaleDeployReload } from './lib/staleDeployReload';
+
+initSentry();
 
 // A deploy that replaces this page's assets while it is open breaks every
 // code-split import from then on (the file editor first, in practice). Reload
@@ -127,7 +132,17 @@ registerWorkflowStoreAdapter({
 // completing.
 // The detected language's catalog is awaited too (i18n: only English is
 // bundled), so the first frame is already in the visitor's language.
-void Promise.all([platformReady, appHostReady, i18nReady.then(() => registerEditionCatalogs(edition.catalogs))]).then(() => {
+void Promise.all([platformReady, appHostReady, i18nReady.then(() => registerEditionCatalogs(edition.catalogs))]).then(async () => {
+  // A desktop view preloaded on standby waits for the server it is assigned,
+  // and starts its session and routing on that server's page.
+  const servers = desktopBridge()?.servers;
+  if (location.pathname === '/__server-standby' && servers?.onAssign) {
+    const serverId = await new Promise<string>((resolve) => {
+      servers.onAssign!(resolve);
+      void servers.shellReady();
+    });
+    history.replaceState(null, '', `/server/${encodeURIComponent(serverId)}`);
+  }
   edition.startSession();
 
   ReactDOM.createRoot(document.getElementById('root')!).render(

@@ -9,6 +9,7 @@ import { ClaudeConversationStore } from './claudeConversationStore.js';
 import { transcriptPath } from './transcriptPaths.js';
 import { deriveJobClaudeLaunchSpec } from './jobClaudeLaunchSpec.js';
 import { JobClaudeSessionService } from './JobClaudeSessionService.js';
+import { MemoryConversationSettingsLedger } from './conversationSettings.js';
 
 /**
  * A job names its worktree by the path stored on the job row — on a workspace
@@ -429,5 +430,48 @@ describe("JobClaudeSessionService.open — a pane opening the job's chat", () =>
 
     expect(result.submitted).toBe(false);
     expect(children[0].writes.some((w) => w.includes('fix it'))).toBe(false);
+  });
+});
+
+describe('JobClaudeSessionService — the model picked in New job', () => {
+  function withPick(coderModel: string | null, ledger: MemoryConversationSettingsLedger) {
+    manager = new ClaudeCodeSessionManager({ spawnFn, defaultCwd: home, settingsLedger: ledger });
+    service = new JobClaudeSessionService({
+      jobs: { get: (id: string) => (id === JOB_ID ? { coderLaunchMode: 'chat', coderModel } : undefined) } as any,
+      manager,
+      events: { emit: vi.fn() } as any,
+      catalog: new ClaudeSessionCatalog({ homeDir: home }),
+      conversations: new ClaudeConversationStore({ projectRoots: () => [path.join(home, '.claude', 'projects')] }),
+    });
+  }
+  const launch = () => service.launch({ jobId: JOB_ID, agentId: AGENT_ID, terminalId: 'terminal-1', spec: spec(linkedWorktree) });
+  const modelArg = () => {
+    const args = spawnFn.mock.calls.at(-1)![1] as string[];
+    const at = args.indexOf('--model');
+    return at === -1 ? null : args[at + 1];
+  };
+
+  it('the job’s first conversation starts on it, and keeps it as the conversation’s choice', async () => {
+    const ledger = new MemoryConversationSettingsLedger();
+    withPick('opus', ledger);
+    await launch();
+    expect(modelArg()).toBe('opus');
+    expect(ledger.get(spec(realWorktree).claudeSessionId).model).toBe('opus');
+  });
+
+  it('a model switched to in the chat is what a relaunch runs on, not the pick', async () => {
+    const ledger = new MemoryConversationSettingsLedger();
+    const { claudeSessionId } = spec(realWorktree);
+    ledger.record(claudeSessionId, { model: 'sonnet' });
+    writeTranscript(claudeSessionId);
+    withPick('opus', ledger);
+    await launch();
+    expect(modelArg()).toBe('sonnet');
+  });
+
+  it('no pick names no model: the CLI’s own default', async () => {
+    withPick(null, new MemoryConversationSettingsLedger());
+    await launch();
+    expect(modelArg()).toBeNull();
   });
 });

@@ -56,6 +56,7 @@
     "src/pages/projectSettings/autoMergeAppUsers.ts": "src/edition/community/stubs/autoMergeAppUsers.ts",
     "src/components/crm-settings/crmSettingsTabs.ts": "src/edition/community/stubs/crmSettingsTabs.ts",
     "src/components/chat/assistant/businessAssistantTools.ts": "src/edition/community/stubs/businessAssistantTools.ts",
-    "src/config/tiers.ts": "src/edition/community/stubs/tiers.ts"
+    "src/config/tiers.ts": "src/edition/community/stubs/tiers.ts",
+    "src/lib/sentry.ts": "src/edition/community/stubs/sentry.ts"
   }
 }

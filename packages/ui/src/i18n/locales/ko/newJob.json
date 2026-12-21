@@ -27,5 +27,7 @@
   "discardConfirm": "버리기",
   "discardKeep": "계속 작성",
   "save": "저장",
-  "saveFailed": "작업을 저장하지 못했습니다. 설명은 유지됩니다 — 다시 시도해 주세요."
+  "saveFailed": "작업을 저장하지 못했습니다. 설명은 유지됩니다 — 다시 시도해 주세요.",
+  "coder": "코더",
+  "notSignedIn": "로그인 안 됨"
 }

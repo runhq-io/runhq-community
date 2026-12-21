@@ -3,7 +3,7 @@ import { JobCodexSessionService } from './JobCodexSessionService.js';
 
 const THREAD = '0e000004-0000-7000-8000-000000000000';
 
-function harness(opts: { launchMode?: 'chat' | 'terminal'; pinned?: string | null; live?: boolean } = {}) {
+function harness(opts: { launchMode?: 'chat' | 'terminal'; pinned?: string | null; live?: boolean; coderModel?: string | null } = {}) {
   type Fake = { id: string; jobId: string | null; terminalId: string | null; threadId: string | null; turns: number; onThread?: (id: string) => void; onThreadDropped?: (id: string) => void };
   const sessions = new Map<string, Fake>();
   let n = 0;
@@ -24,7 +24,7 @@ function harness(opts: { launchMode?: 'chat' | 'terminal'; pinned?: string | nul
   const store = { resolve: vi.fn(() => opts.pinned ?? null), pin: vi.fn(() => true), unpin: vi.fn(() => true) };
   const emit = vi.fn();
   const svc = new JobCodexSessionService({
-    jobs: { get: () => ({ coderLaunchMode: opts.launchMode ?? 'chat' }) },
+    jobs: { get: () => ({ coderLaunchMode: opts.launchMode ?? 'chat', coderModel: opts.coderModel ?? null }) },
     manager: manager as never,
     events: { emit },
     sessions: store,
@@ -60,6 +60,18 @@ describe('JobCodexSessionService', () => {
     h.sessions.get('codex-1')!.onThread!(THREAD);
     h.sessions.get('codex-1')!.onThreadDropped!(THREAD);
     expect(h.store.unpin).toHaveBeenCalledWith('task_1', THREAD);
+  });
+
+  it('starts a new thread on the model picked in New job', async () => {
+    const h = harness({ coderModel: 'gpt-6-astra' });
+    await h.svc.launch(args);
+    expect(h.manager.createSession).toHaveBeenCalledWith('chan_1', expect.objectContaining({ model: 'gpt-6-astra' }));
+  });
+
+  it('a resumed thread stays on the model picked in New job — every turn states its model, so a resume naming none would state Default', async () => {
+    const h = harness({ coderModel: 'gpt-6-astra', pinned: THREAD });
+    await h.svc.launch(args);
+    expect(h.manager.createSession).toHaveBeenCalledWith('chan_1', expect.objectContaining({ resumeThreadId: THREAD, model: 'gpt-6-astra' }));
   });
 
   it('resumes the task\'s pinned thread without re-sending the ticket', async () => {

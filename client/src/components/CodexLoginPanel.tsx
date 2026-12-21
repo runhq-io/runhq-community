@@ -240,7 +240,12 @@ export const CodexLoginPanel: React.FC<CodexLoginPanelProps> = ({ scope, detail,
               </div>
               <div className="flex items-center justify-between text-xs text-slate-500">
                 <span className="flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Waiting for you to approve…</span>
-                <button type="button" onClick={() => void cancel()} className="hover:text-slate-300">Cancel</button>
+                <span className="flex items-center gap-3">
+                  <button type="button" onClick={() => { setCopied(false); void account.newCode(); }} disabled={busy} className="flex items-center gap-1 hover:text-slate-300 disabled:opacity-50">
+                    <RotateCw className="w-3 h-3" /> New code
+                  </button>
+                  <button type="button" onClick={() => void cancel()} className="hover:text-slate-300">Cancel</button>
+                </span>
               </div>
             </div>
           )}

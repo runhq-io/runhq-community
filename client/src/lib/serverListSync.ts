@@ -17,12 +17,15 @@
  * - `list`: a copy fetched the list from the API. Every other copy takes it
  *   unless it holds one read later (serverStore `adoptServerList`).
  */
-import { onServerListFetched, useServerStore, type ServerListSnapshot } from '@runhq/ui';
+import { onServerListFetched, useAuthStore, useServerStore, type ServerListSnapshot } from '@runhq/ui';
+import { desktopBridge } from '@runhq/ui/platform/desktopBridge';
 import { saveServerOrder } from '@/lib/serversApi';
 
 const CHANNEL_NAME = 'runhq:server-list';
 
 type ServerListMessage =
+  | { kind: 'request-rail'; userId: string }
+  | { kind: 'initial-rail'; userId: string; snapshot: ServerListSnapshot }
   | { kind: 'order'; serverIds: string[] }
   | { kind: 'list'; snapshot: ServerListSnapshot };
 
@@ -74,9 +77,22 @@ export function shareServerList(): () => void {
       useServerStore.getState().applyServerOrder(message.serverIds);
     } else if (message?.kind === 'list' && isSnapshot(message.snapshot)) {
       useServerStore.getState().adoptServerList(message.snapshot);
+    } else if (message?.kind === 'request-rail' && message.userId) {
+      const userId = message.userId;
+      void desktopBridge()?.servers.isForeground().then((shown) => {
+        if (!shown || useAuthStore.getState().user?.id !== userId) return;
+        const { cloudServers, serverLimits } = useServerStore.getState();
+        const servers = Array.from(cloudServers.values(), ({ serverToken, ...server }) => server);
+        if (servers.length) post({ kind: 'initial-rail', userId, snapshot: { servers, limits: serverLimits, readAt: 0 } });
+      });
+    } else if (message?.kind === 'initial-rail' && message.userId && message.userId === useAuthStore.getState().user?.id
+      && !useServerStore.getState().cloudServers.size && isSnapshot(message.snapshot)) {
+      useServerStore.getState().adoptServerList({ ...message.snapshot, readAt: 0 });
     }
   };
   ch.addEventListener('message', onMessage);
+  const userId = useAuthStore.getState().user?.id;
+  if (userId && desktopBridge() && !useServerStore.getState().cloudServers.size) post({ kind: 'request-rail', userId });
   return () => {
     stopSharing();
     ch.removeEventListener('message', onMessage);

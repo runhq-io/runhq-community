@@ -125,6 +125,9 @@ describe('DeployService — a PR merged while the deploy runs is not shipped by 
         return rec;
       },
     };
+    // The deploy's cloud mirror: sent once more, with the terminal outcome and the shipped tickets, as the very
+    // last step of resolving them (DeployService's exit handler) — the signal that promotion is done.
+    const syncDeploy = vi.fn().mockResolvedValue(undefined);
     const deps: any = {
       serverId: 's1', projectService, terminalManager: tm, eventBus: { emit: vi.fn() },
       jobService: {
@@ -137,30 +140,30 @@ describe('DeployService — a PR merged while the deploy runs is not shipped by 
       },
       taskReadService: { list: async () => [...tasks.values()], get: async (id: string) => tasks.get(id) ?? null },
       executionStateService: { markDeployed: vi.fn(), clearDeployed: vi.fn() },
-      canonicalTaskApi: { updateTask, syncDeploy: vi.fn().mockResolvedValue(undefined), addActivity: async (taskId: string, body: Record<string, unknown>) => ({ id: `act_${taskId}`, taskId, type: body.type, createdAt: new Date().toISOString() }) },
+      canonicalTaskApi: { updateTask, syncDeploy, addActivity: async (taskId: string, body: Record<string, unknown>) => ({ id: `act_${taskId}`, taskId, type: body.type, createdAt: new Date().toISOString() }) },
       repoService: new ProjectRepoService({ get: () => project } as any),
     };
     const setStatus = (id: string, status: string) => { tasks.get(id)!.status = status; };
-    return { service: new DeployService(deps), history, updateTask, setStatus };
+    return { service: new DeployService(deps), history, updateTask, setStatus, syncDeploy };
   }
 
-  async function finish(tm: ReturnType<typeof makeTerminalManager>, history: DeployRecord[]): Promise<void> {
+  /**
+   * The run exits, and promotion — a fire-and-forget chain over real git processes — finishes: its last step is
+   * the terminal cloud mirror. Waiting on that, not on the record standing still for a while: under load the
+   * chain had not written anything yet when a "nothing changed for 150ms" check passed (the production deploy's
+   * test run, where both "ships" tests read `updatedTasks` as undefined).
+   */
+  async function finish(tm: ReturnType<typeof makeTerminalManager>, syncDeploy: ReturnType<typeof vi.fn>): Promise<void> {
     tm.emitExit(0);
-    // Promotion is a fire-and-forget chain over real git processes; the
-    // terminal cloud mirror is its last step.
-    await vi.waitFor(() => expect(history[0].outcome).toBe('success'), { timeout: 5000, interval: 25 });
-    await new Promise((r) => setTimeout(r, 0));
-    await vi.waitFor(async () => {
-      // settle: no promotion writes pending
-      const before = history[0].updatedTasks?.length ?? 0;
-      await new Promise((r) => setTimeout(r, 150));
-      expect(history[0].updatedTasks?.length ?? 0).toBe(before);
-    }, { timeout: 8000, interval: 50 });
+    await vi.waitFor(
+      () => expect(syncDeploy).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'success' })),
+      { timeout: 20_000, interval: 25 },
+    );
   }
 
-  it('ships only the tickets in the deployed commit; mid-run merges wait for the next deploy', async () => {
+  it('ships only the tickets in the deployed commit; mid-run merges wait for the next deploy', { timeout: 30_000 }, async () => {
     const tm = makeTerminalManager();
-    const { service, history, updateTask, setStatus } = makeService(tm, { a: ['ticket-a'], b: ['ticket-b'] });
+    const { service, history, updateTask, setStatus, syncDeploy } = makeService(tm, { a: ['ticket-a'], b: ['ticket-b'] });
 
     pushBranch('ticket-a');
     mergePr('ticket-a');
@@ -181,7 +184,7 @@ describe('DeployService — a PR merged while the deploy runs is not shipped by 
     const preview = await service.previewDeployTickets('p1', 'prod');
     expect(preview.tickets.map((t) => t.todoId)).toEqual(['a']);
 
-    await finish(tm, history);
+    await finish(tm, syncDeploy);
 
     expect(history[0].commitSha).toBe(shippedSha);
     expect(history[0].updatedTasks?.map((t) => t.todoId)).toEqual(['a']);
@@ -194,9 +197,9 @@ describe('DeployService — a PR merged while the deploy runs is not shipped by 
     expect(next.tickets.map((t) => t.todoId)).toEqual(['b']);
   });
 
-  it('holds a ticket whose second round merged mid-run, even though its first round is in the deploy', async () => {
+  it('holds a ticket whose second round merged mid-run, even though its first round is in the deploy', { timeout: 30_000 }, async () => {
     const tm = makeTerminalManager();
-    const { service, history, setStatus } = makeService(tm, { r: ['ticket-r', 'ticket-r2'] });
+    const { service, history, setStatus, syncDeploy } = makeService(tm, { r: ['ticket-r', 'ticket-r2'] });
 
     pushBranch('ticket-r');
     mergePr('ticket-r');
@@ -208,13 +211,13 @@ describe('DeployService — a PR merged while the deploy runs is not shipped by 
     setStatus('r', 'merged');
     git(dir, ['fetch', '-q', 'origin']);
 
-    await finish(tm, history);
+    await finish(tm, syncDeploy);
     expect(history[0].updatedTasks ?? []).toEqual([]);
   });
 
-  it('still ships a ticket whose only other branch is an abandoned round that never merged', async () => {
+  it('still ships a ticket whose only other branch is an abandoned round that never merged', { timeout: 30_000 }, async () => {
     const tm = makeTerminalManager();
-    const { service, history, setStatus } = makeService(tm, { d: ['ticket-d', 'ticket-d-abandoned'] });
+    const { service, history, setStatus, syncDeploy } = makeService(tm, { d: ['ticket-d', 'ticket-d-abandoned'] });
 
     pushBranch('ticket-d-abandoned', 'abandoned.txt');
     pushBranch('ticket-d');
@@ -224,17 +227,17 @@ describe('DeployService — a PR merged while the deploy runs is not shipped by 
     setStatus('d', 'merged');
 
     await service.trigger({ projectId: 'p1', environmentId: 'prod' });
-    await finish(tm, history);
+    await finish(tm, syncDeploy);
     expect(history[0].updatedTasks?.map((t) => t.todoId)).toEqual(['d']);
   });
 
-  it('still ships a merged ticket with no branch the repo knows (merged by hand, branch deleted)', async () => {
+  it('still ships a merged ticket with no branch the repo knows (merged by hand, branch deleted)', { timeout: 30_000 }, async () => {
     const tm = makeTerminalManager();
-    const { service, history, setStatus } = makeService(tm, { h: ['ticket-gone'] });
+    const { service, history, setStatus, syncDeploy } = makeService(tm, { h: ['ticket-gone'] });
     setStatus('h', 'merged');
 
     await service.trigger({ projectId: 'p1', environmentId: 'prod' });
-    await finish(tm, history);
+    await finish(tm, syncDeploy);
     expect(history[0].updatedTasks?.map((t) => t.todoId)).toEqual(['h']);
   });
 });

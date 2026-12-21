@@ -82,6 +82,14 @@ describe('edition isolation gate', () => {
     expect(rulesOf(checkEditionIsolation(root).violations)).toEqual(['private-package server/src/server.ts']);
   });
 
+  it('fails when a reachable file imports error monitoring (Community has no telemetry)', () => {
+    const root = tree({
+      ...CLEAN,
+      'server/src/server.ts': "import * as Sentry from '@sentry/node';\n",
+    });
+    expect(rulesOf(checkEditionIsolation(root).violations)).toEqual(['private-package server/src/server.ts']);
+  });
+
   it('fails on a dynamic import it cannot follow', () => {
     const root = tree({
       ...CLEAN,

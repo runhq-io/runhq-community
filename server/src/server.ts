@@ -76,7 +76,10 @@ import { TurnRegistry } from './assistant/mcp/TurnRegistry.js';
 import { AgentOptions } from './assistant/AgentOptions.js';
 import { coderKindFor, isCoderLoggedIn, isCoderTemplate, makeCoderResolver } from './services/coderResolver.js';
 import { CodexChatSessionManager, codexAuthFilePresent, type CodexUsageLimitedNotice } from './services/codexSessions/CodexChatSessionManager.js';
-import { codexHomeDir } from './services/codexSessions/codexModelCatalog.js';
+import { codexHomeDir, readCodexModelCatalog } from './services/codexSessions/codexModelCatalog.js';
+import { CodexPoolCatalog, parseCodexVersion } from './services/codexSessions/codexPoolCatalog.js';
+import { readCodexGateway } from './services/codexSessions/codexGateway.js';
+import { execFile as execFileCb } from 'node:child_process';
 import { jobCoderTerminal } from './workflow/coderTerminal.js';
 import { PreviewBootReporter } from './services/preview/PreviewBootReporter.js';
 import { AssistantStore } from './assistant/AssistantStore.js';
@@ -109,6 +112,7 @@ import { ClaudeLoginService } from './services/claudeSessions/ClaudeLoginService
 import { CodexLoginService, type CodexLoginPhase } from './services/codexSessions/CodexLoginService.js';
 import { DictationService } from './services/dictation/DictationService.js';
 import { UserUiPreferencesService } from './services/UserUiPreferencesService.js';
+import { ClaudeModelList, NewJobCoders } from './services/coder/newJobCoders.js';
 import { ClaudeVoiceCredentials, CodexVoiceCredentials, codexAppServerAuthReader } from './services/dictation/coderVoiceCredentials.js';
 import { attachDictationSocket } from './ws/dictationSocket.js';
 import { mayDictateWithCoders } from './services/dictation/access.js';
@@ -1248,9 +1252,22 @@ export async function startServer(inputConfig: ServerConfig, edition: ServerEdit
     : undefined;
   // The same coder chat, Codex behind it: one `codex app-server` per session,
   // running the job's thread. Same flag — it is one surface with two backends.
+  // On the RunHQ pool the chip's models are the pool account's, asked of the
+  // pool (Codex there never refreshes its own cache — codexPoolCatalog.ts).
+  const codexBin = process.env.RUNHQ_CODEX_BIN || 'codex';
+  const codexPoolCatalog = new CodexPoolCatalog({
+    gateway: () => (runhqInference?.isCodexLive() ? readCodexGateway(codexHomeDir()) : null),
+    // Asked on each fetch (at most every ttl), never kept: ChatGPT lists newer
+    // models only to newer CLIs, and the CLI on the volume is updated in place.
+    clientVersion: () => new Promise((resolve) => {
+      execFileCb(codexBin, ['--version'], { timeout: 10_000 }, (err, stdout) => resolve(err ? null : parseCodexVersion(String(stdout))));
+    }),
+    log: (level, message) => logService[level]('session', message),
+  });
   const codexChatSessionManager = config.flags.CLAUDE_CODE_TAB
     ? new CodexChatSessionManager({
-        codexBin: process.env.RUNHQ_CODEX_BIN || 'codex',
+        codexBin,
+        catalog: () => readCodexModelCatalog(codexHomeDir(), codexPoolCatalog.models()),
         // A confined job's codex — chat or terminal — keeps its threads in its
         // per-agent coder HOME; those are this server's threads too (history
         // on resume, mirrors). Enumerated per lookup: the homes appear lazily.
@@ -1273,6 +1290,11 @@ export async function startServer(inputConfig: ServerConfig, edition: ServerEdit
   // the CLI signs in, renews and signs out there with CLAUDE_CONFIG_DIR set,
   // and the live slot is the workspace's own (claudeLoginService's) HOME.
   const claudeBin = process.env.RUNHQ_CLAUDE_BIN || 'claude';
+  // The models New job offers for Claude Code: probed once, then kept current
+  // wherever the coders' model chips are told of a new list (below).
+  const claudeModelList = new ClaudeModelList(() => probeClaudeModels(claudeBin), (message) => logService.warn('session', message));
+  // Asked now, so the first New job opened after a boot does not wait on the CLI.
+  void claudeModelList.list();
   const liveClaude = liveClaudeLocation(process.env);
   const claudeCliFor = (location: ClaudeConfigLocation): ClaudeLoginService =>
     location.configDir === liveClaude.configDir
@@ -1301,6 +1323,7 @@ export async function startServer(inputConfig: ServerConfig, edition: ServerEdit
   // (retrySignInRefused), so a gateway that keeps refusing new tokens is not hammered.
   runhqInference?.on('codex', () => {
     codexChatSessionManager?.providerChanged();
+    void codexPoolCatalog.refresh();
     // Off the pool, what waited for its capacity goes on what Codex runs on now.
     if (!runhqInference.isCodexLive()) codexChatSessionManager?.retryUsageLimited();
     const retried = codexChatSessionManager?.retrySignInRefused() ?? 0;
@@ -1320,10 +1343,11 @@ export async function startServer(inputConfig: ServerConfig, edition: ServerEdit
   // Moving onto the pool drops the model rows an earlier Claude sign-in left in
   // the CLI's config; coders already running still offer them until restarted.
   runhqInference?.on('models', () => {
-    if (!claudeCodeSessionManager) return;
     void probeClaudeModels(claudeBin).then((probe) => {
-      if ('models' in probe) claudeCodeSessionManager.modelsChanged(probe.models);
-      else logService.warn('session', `Could not read the Claude CLI's models after dropping cached ones: ${probe.error}`);
+      if ('models' in probe) {
+        claudeModelList.set(probe.models);
+        claudeCodeSessionManager?.modelsChanged(probe.models);
+      } else logService.warn('session', `Could not read the Claude CLI's models after dropping cached ones: ${probe.error}`);
     });
   });
   runhqInference?.start();
@@ -1427,6 +1451,7 @@ export async function startServer(inputConfig: ServerConfig, edition: ServerEdit
         claudeBin,
         onUpdated: ({ models }) => {
           reportClaudeCliVersion();
+          claudeModelList.set(models);
           claudeCodeSessionManager.modelsChanged(models);
         },
       }).start();
@@ -4685,6 +4710,17 @@ export async function startServer(inputConfig: ServerConfig, edition: ServerEdit
   // per-kind login state, read from the shared `coderResolver` built above.
   const coderKinds: () => Array<{ kind: 'claude' | 'codex'; label: string; loggedIn: boolean }> =
     () => coderResolver.listKinds();
+  // New job's coder + model picker, on the same per-user preference store the UI's own choices use.
+  const newJobCoderPreferences = new UserUiPreferencesService(sqliteClient);
+  const newJobCoders = new NewJobCoders({
+    coderKinds,
+    claudeModels: () => claudeModelList.list(),
+    codexModels: () => readCodexModelCatalog(codexHomeDir(), codexPoolCatalog.models()).models,
+    preferences: {
+      get: (userId, key) => newJobCoderPreferences.get(config.serverId, userId, key),
+      set: (userId, key, value) => { newJobCoderPreferences.set(config.serverId, userId, key, value); },
+    },
+  });
   const fireChatAutomation = makeFireChatAutomation({
     channelExists: (channelId) => !!channelService.get(channelId),
     getAutomation: (automationId) => chatAutomationService.get(automationId),
@@ -4795,6 +4831,7 @@ export async function startServer(inputConfig: ServerConfig, edition: ServerEdit
     agentOptions,
     previewCommandSetup,
     coderKinds,
+    newJobCoders,
     pushPreviewSetupProgress,
     channelTeardownService,
     jobLifecycleService,

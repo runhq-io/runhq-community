@@ -61,6 +61,8 @@ export interface CodexThread {
 export interface CodexThreadOpened {
   thread: CodexThread;
   model: string;
+  /** The model provider the opened thread runs on — for a resumed one, the provider it was created on. */
+  modelProvider?: string;
   reasoningEffort: string | null;
 }
 

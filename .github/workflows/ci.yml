@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   build-test:
-    name: Build, test, edition isolation
+    name: Verify (build, tests, isolation, licences)
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -29,10 +29,9 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - run: pnpm test
-      - run: pnpm check-edition-isolation
-      - run: pnpm check-oss-isolation
+      # build, tests, edition + package isolation, dependency licences: the same
+      # `pnpm verify` RunHQ runs on every export before it is published.
+      - run: pnpm verify
 
   leaks:
     name: Leak and secret scan
@@ -50,7 +49,7 @@ jobs:
       - name: Leak scanner (internal hosts, personal data, secrets)
         run: node scripts/leak-scan.mjs
       - name: Fetch pinned, checksum-verified gitleaks + trufflehog
-        run: node scripts/fetch-scanners.mjs | awk -F'\t' '{ print toupper($1) "=" $2 }' >> "$GITHUB_ENV"
+        run: node scripts/fetch-scanners.mjs gitleaks trufflehog | awk -F'\t' '{ print toupper($1) "=" $2 }' >> "$GITHUB_ENV"
       - name: gitleaks (history and working tree; inline allow comments ignored)
         run: |
           mkdir -p "$RUNNER_TEMP/no-ignore"
@@ -59,23 +58,6 @@ jobs:
       - name: trufflehog (history; verified, unverified and unknown)
         run: |
           "$TRUFFLEHOG" git "file://$PWD" --results=verified,unverified,unknown --fail --no-ignore-tag --no-update
-
-  licenses:
-    name: Dependency licences (AGPL-3.0 compatible)
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile --ignore-scripts
-      - run: node scripts/check-licenses.mjs
 
   dependency-review:
     name: Dependency review

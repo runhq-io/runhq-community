@@ -1,6 +1,7 @@
 /**
- * Pinned third-party secret scanners (gitleaks, trufflehog): download,
- * checksum-verify, cache, run, and normalise their findings.
+ * Pinned third-party scanners — secrets (gitleaks, trufflehog) and dependency
+ * advisories (osv-scanner): download, checksum-verify, cache, run, and
+ * normalise their findings.
  *
  * Versions and SHA-256 digests are pinned HERE, not fetched alongside the
  * binary: a release asset swapped upstream fails verification instead of
@@ -42,6 +43,21 @@ export const SCANNERS = {
       darwin_arm64: 'baf7600403c029adcaabbc7efd262c5e26b7c654fb88d7334eb56682aaa2f000',
     },
     binary: 'trufflehog',
+  },
+  // Released as a bare binary (no archive): the digest is the binary's own.
+  'osv-scanner': {
+    version: '2.8.0',
+    asset: (v, p) => `osv-scanner_${p}`,
+    url: (v, asset) => `https://github.com/google/osv-scanner/releases/download/v${v}/${asset}`,
+    platforms: { 'linux-x64': 'linux_amd64', 'linux-arm64': 'linux_arm64', 'darwin-x64': 'darwin_amd64', 'darwin-arm64': 'darwin_arm64' },
+    sha256: {
+      linux_amd64: '8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494',
+      linux_arm64: 'ec0fa80a543d7d932b9dbc2e8dab5ccf683a10ca236dde51070509bb04a43f63',
+      darwin_amd64: '50661472be93586c427e9bcb285663570e1498f1fa6524e3de539cf6fe23b784',
+      darwin_arm64: '43dae2cfd45e3ccddeef50218a098a89b35e6f72aad500b94095cea58fad3ee8',
+    },
+    binary: 'osv-scanner',
+    archive: false,
   },
 };
 
@@ -86,6 +102,16 @@ export async function ensureScanner(name, { log = () => {} } = {}) {
   const archiveBytes = Buffer.from(await res.arrayBuffer());
   const actual = createHash('sha256').update(archiveBytes).digest('hex');
   if (actual !== expected) throw new Error(`${name}: checksum mismatch for ${asset}: expected ${expected}, got ${actual}`);
+
+  if (spec.archive === false) {
+    mkdirSync(dir, { recursive: true });
+    const partial = `${bin}.partial`;
+    writeFileSync(partial, archiveBytes);
+    chmodSync(partial, 0o755);
+    renameSync(partial, bin);
+    writeFileSync(stamp, `${expected}\n`);
+    return bin;
+  }
 
   // Untrusted archive: unpack into its own empty directory, take only the binary.
   const work = mkdtempSync(join(tmpdir(), `runhq-${name}-`));
@@ -199,3 +225,51 @@ export function runTrufflehog(bin, { mode, target, root = null }) {
   const verified = findings.filter((f) => f.verified).length;
   return { status: findings.length ? 'fail' : 'pass', findings, summary: `${findings.length} finding(s), ${verified} verified` };
 }
+
+/**
+ * osv-scanner over a lockfile: the known advisories of every package it pins.
+ * `config` is the tree's osv-scanner.toml (reviewed ignores, each with a
+ * reason and an expiry), honoured when it exists. Exit 0 = none, 1 = some,
+ * anything else = the scan itself failed (network, parse): an error, never a pass.
+ *
+ * One finding per advisory per package version: osv-scanner's groups fold the
+ * aliases (a GHSA and its CVE) into one.
+ */
+export function runOsvScanner(bin, { lockfile, config = null, root = null }) {
+  const args = ['scan', 'source', '--lockfile', lockfile, '--format', 'json'];
+  if (config) args.push('--config', config);
+  const r = run(bin, args);
+  if (r.status !== 0 && r.status !== 1) {
+    return { status: 'error', findings: [], summary: `osv-scanner exited ${r.status}: ${(r.stderr || r.stdout).trim().split('\n').slice(-3).join(' | ').slice(0, 500)}` };
+  }
+  let report;
+  try {
+    report = JSON.parse(r.stdout);
+  } catch {
+    return { status: 'error', findings: [], summary: 'osv-scanner wrote no readable JSON report' };
+  }
+  const findings = [];
+  for (const result of report.results ?? []) {
+    let file = result.source?.path;
+    if (root && typeof file === 'string' && file.startsWith(`${root}/`)) file = file.slice(root.length + 1);
+    for (const pkg of result.packages ?? []) {
+      const { name, version } = pkg.package ?? {};
+      const byId = new Map((pkg.vulnerabilities ?? []).map((v) => [v.id, v]));
+      for (const group of pkg.groups ?? []) {
+        const vuln = byId.get(group.ids?.[0]) ?? {};
+        findings.push({
+          file,
+          rule: `osv:${group.ids?.[0] ?? vuln.id}`,
+          description: `${name}@${version}: ${vuln.summary ?? 'advisory'}${group.max_severity ? ` (CVSS ${group.max_severity})` : ''}`,
+          match: (group.aliases ?? []).join(', '),
+        });
+      }
+    }
+  }
+  if (r.status === 1 && findings.length === 0) {
+    return { status: 'error', findings, summary: 'osv-scanner reported advisories but none were parsed' };
+  }
+  const packages = new Set(findings.map((f) => f.description.split(':')[0])).size;
+  return { status: findings.length ? 'fail' : 'pass', findings, summary: `${findings.length} advisory(ies) in ${packages} package version(s)` };
+}
+

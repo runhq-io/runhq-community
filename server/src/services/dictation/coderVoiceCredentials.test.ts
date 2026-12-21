@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import { describe, expect, it, vi } from 'vitest';
-import { codexAppServerAuthReader } from './coderVoiceCredentials.js';
+import { CodexVoiceCredentials, codexAppServerAuthReader } from './coderVoiceCredentials.js';
 
 const exp = 1_792_698_500;
 const jwt = `h.${Buffer.from(JSON.stringify({ exp })).toString('base64url')}.s`;
@@ -69,5 +69,28 @@ describe('codexAppServerAuthReader', () => {
     const reading = codexAppServerAuthReader({ codexBin: 'codex', env: {}, spawnAppServer: () => child })();
     child.emit('close', 1);
     await expect(reading).rejects.toThrow(/exited before answering/);
+  });
+});
+
+describe('CodexVoiceCredentials', () => {
+  const signedIn = JSON.stringify({ auth_mode: 'chatgpt', tokens: { access_token: jwt } });
+  const credentials = (usesChatgptSignIn: boolean, readAuth = vi.fn(async () => ({ accessToken: jwt, accountId: 'acct-1', backendOrigin: 'https://chatgpt.com', expiresAt: null }))) => ({
+    readAuth,
+    creds: new CodexVoiceCredentials({ env: { CODEX_HOME: '/codex' }, readAuth, readFile: () => signedIn, usesChatgptSignIn: () => usesChatgptSignIn }),
+  });
+
+  it('offers Codex voice on a ChatGPT sign-in Codex runs on', async () => {
+    const { creds } = credentials(true);
+    expect(creds.has()).toBe(true);
+    expect(await creds.auth()).toMatchObject({ accountId: 'acct-1' });
+  });
+
+  // The RunHQ pool: Codex runs on the gateway's provider and reports no sign-in,
+  // though the auth.json from before the pool is still on disk.
+  it('does not offer it while Codex runs on another provider, and does not ask codex', async () => {
+    const { creds, readAuth } = credentials(false);
+    expect(creds.has()).toBe(false);
+    expect(await creds.auth()).toBeNull();
+    expect(readAuth).not.toHaveBeenCalled();
   });
 });

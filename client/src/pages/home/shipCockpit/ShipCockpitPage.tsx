@@ -12,6 +12,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, GitPullRequest, Loader2, RefreshCw, Rocket } from 'lucide-react';
+import { useOnScreenPoll } from '@/hooks/useOnScreenPoll';
 import {
   fetchDeployQueuePage,
   fetchShipOverview,
@@ -304,11 +305,7 @@ export function ShipCockpitPage() {
     }
   }, []);
 
-  useEffect(() => {
-    void load();
-    const poll = setInterval(() => void load(), OVERVIEW_POLL_MS);
-    return () => clearInterval(poll);
-  }, [load]);
+  useOnScreenPoll(load, OVERVIEW_POLL_MS);
 
   // Drop optimistic deploy records the moment the overview supersedes them:
   // the real running record arrived, the run already finished (lastDeploy id

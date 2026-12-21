@@ -23,6 +23,7 @@ import * as path from 'node:path';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { accountHome } from '../../workflow/codexSession.js';
 import { codexHomeFor } from '../codexSessions/CodexLoginService.js';
+import { codexUsesChatgptSignIn } from '../codexSessions/codexGateway.js';
 
 /** Refresh a token this close to expiring rather than hand it out. */
 const EXPIRY_MARGIN_MS = 5 * 60_000;
@@ -207,6 +208,8 @@ export function codexAppServerAuthReader(options: {
 export interface CodexVoiceCredentialsDeps {
   env?: NodeJS.ProcessEnv;
   readAuth: CodexAuthReader;
+  /** Codex runs on its ChatGPT sign-in, not another model provider (the RunHQ pool's). Default: its config.toml says so. */
+  usesChatgptSignIn?: () => boolean;
   readFile?: (file: string) => string;
   now?: () => number;
 }
@@ -215,17 +218,26 @@ export class CodexVoiceCredentials {
   private readonly file: string;
   private readonly readFile: (file: string) => string;
   private readonly now: () => number;
+  private readonly usesChatgptSignIn: () => boolean;
   private cached: CodexVoiceAuth | null = null;
   private reading: Promise<CodexVoiceAuth | null> | null = null;
 
   constructor(private readonly deps: CodexVoiceCredentialsDeps) {
-    this.file = path.join(codexHomeFor(deps.env ?? process.env), 'auth.json');
+    const codexHome = codexHomeFor(deps.env ?? process.env);
+    this.file = path.join(codexHome, 'auth.json');
     this.readFile = deps.readFile ?? ((f) => fs.readFileSync(f, 'utf8'));
     this.now = deps.now ?? Date.now;
+    this.usesChatgptSignIn = deps.usesChatgptSignIn ?? (() => codexUsesChatgptSignIn(codexHome));
   }
 
-  /** A ChatGPT sign-in is on disk (an API-key login is not one: Codex's voice runs on the ChatGPT plan). */
+  /**
+   * A ChatGPT sign-in is on disk and Codex runs on it (an API-key login is
+   * not one: Codex's voice runs on the ChatGPT plan). On another model
+   * provider (the RunHQ pool's) an `auth.json` left from before is not
+   * Codex's sign-in: Codex itself reports none, so there is no voice to offer.
+   */
   has(): boolean {
+    if (!this.usesChatgptSignIn()) return false;
     try {
       const auth = JSON.parse(this.readFile(this.file)) as { auth_mode?: unknown; tokens?: { access_token?: unknown } };
       return typeof auth.tokens?.access_token === 'string' && (auth.auth_mode === undefined || auth.auth_mode === 'chatgpt');
@@ -240,6 +252,10 @@ export class CodexVoiceCredentials {
    * 401) asks codex again.
    */
   async auth(refused = false): Promise<CodexVoiceAuth | null> {
+    if (!this.usesChatgptSignIn()) {
+      this.cached = null;
+      return null;
+    }
     const cached = this.cached;
     if (!refused && cached && (cached.expiresAt === null || cached.expiresAt - this.now() > EXPIRY_MARGIN_MS)) return cached;
     this.reading ??= this.deps.readAuth().finally(() => { this.reading = null; });

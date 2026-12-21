@@ -202,6 +202,12 @@ export function buildServerHomePath(serverId: string, section: ServerHomeSection
   return `${base}/${section}`;
 }
 
+/** True when `pathname` is one of this server's addresses: `/server/<serverId>` or below it. */
+export function isOnServer(serverId: string, pathname: string): boolean {
+  const base = `/server/${serverId}`;
+  return pathname === base || pathname.startsWith(`${base}/`);
+}
+
 /** Parse the hub section from a pathname; null when it isn't a home path for this server. */
 export function parseServerHomeSection(serverId: string, pathname: string): ServerHomeSection | null {
   const sub = pathname.replace(`/server/${serverId}`, '').replace(/^\//, '');

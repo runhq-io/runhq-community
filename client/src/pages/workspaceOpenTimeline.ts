@@ -7,8 +7,9 @@
  */
 let open: { serverId: string; startedAt: number } | null = null;
 
-export function startWorkspaceOpen(serverId: string): void {
-  open = { serverId, startedAt: performance.now() };
+export function startWorkspaceOpen(serverId: string, desktopElapsedMs: number | null = null): void {
+  open = { serverId, startedAt: performance.now() - (desktopElapsedMs ?? 0) };
+  if (desktopElapsedMs !== null) markWorkspaceOpen(serverId, 'desktop server page mounted');
 }
 
 export function markWorkspaceOpen(serverId: string, step: string): void {
